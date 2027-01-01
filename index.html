@@ -530,6 +530,101 @@
 
   .guide__caption svg { flex: none; }
 
+  /* ───── 접기/펼치기 안내 ───── */
+  .detail-note {
+    width: 100%;
+    max-width: 720px;
+    margin: clamp(20px, 3vw, 28px) auto 0;
+    text-align: left;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .detail-note summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    list-style: none;
+    cursor: pointer;
+    font-size: .98rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.45;
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .detail-note summary::-webkit-details-marker { display: none; }
+
+  .detail-note summary::after {
+    content: "";
+    flex: none;
+    width: 9px;
+    height: 9px;
+    margin-top: -4px;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: rotate(45deg);
+    transition: transform .18s ease;
+  }
+
+  .detail-note[open] summary::after {
+    margin-top: 4px;
+    transform: rotate(-135deg);
+  }
+
+  .detail-note__body {
+    padding: 4px 20px 20px;
+    border-top: 1px solid var(--line);
+  }
+
+  .detail-note__body h3 {
+    margin: 16px 0 0;
+    font-size: .94rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.45;
+    color: var(--ink);
+  }
+
+  .detail-note__body p {
+    margin: 6px 0 0;
+    font-size: .93rem;
+    line-height: 1.65;
+    color: var(--ink-2);
+  }
+
+  .detail-note__body ul,
+  .detail-note__body ol {
+    margin: 6px 0 0;
+    padding-left: 20px;
+  }
+
+  .detail-note__body li {
+    font-size: .93rem;
+    line-height: 1.65;
+    color: var(--ink-2);
+  }
+
+  .detail-note__body li + li { margin-top: 4px; }
+
+  .detail-note__body strong { font-weight: 800; color: var(--ink); }
+
+  .detail-note__body .is-good { color: var(--green-dark); }
+  .detail-note__body .is-bad { color: #C2410C; }
+
+  .detail-note__body .detail-note__extra { color: var(--muted); font-size: .9em; }
+
+  .detail-note__body .detail-note__foot {
+    margin-top: 14px;
+    font-size: .86rem;
+    color: var(--muted);
+  }
+
   /* ───── 라이트박스 ───── */
   .lightbox {
     position: fixed;
@@ -738,6 +833,36 @@
           이미지를 클릭하면 크게 볼 수 있어요
         </figcaption>
       </figure>
+
+      <details class="detail-note">
+        <summary>인식이 안 될 때 (버튼 사진 다시 등록하기)</summary>
+        <div class="detail-note__body">
+          <h3>언제 하나요?</h3>
+          <p>모니터 해상도·배율이나 배달앱 화면 디자인이 달라서, 주문 팝업이 떠도 자동으로 누르지 않을 때입니다.</p>
+
+          <h3>순서 (3단계)</h3>
+          <ol>
+            <li>주문 팝업을 화면에 띄워 둔 상태에서(또는 캡처해 둔 화면을 열어 둔 상태에서) <strong>주문자동수락 → [설정 열기] → 맨 아래 배달앱 감시 → [버튼 사진 추가/변경]</strong>을 누릅니다.</li>
+            <li>캡처할 앱(배민·쿠팡이츠·요기요·땡겨요)을 고른 뒤, 마우스로 버튼 영역을 드래그합니다. <span class="detail-note__extra">(저장 이름을 물으면 그대로 Enter — 기본값 <strong>accept</strong>로 저장됩니다.)</span></li>
+            <li>저장되면 자동으로 반영됩니다. (기존 사진과 교체하거나 추가할 수 있습니다.)</li>
+          </ol>
+
+          <h3>어디까지 찍어야 하나요? (가장 중요)</h3>
+          <ul>
+            <li><strong class="is-good">좋은 예</strong> — <strong>주문 수락 / 수락</strong> 버튼의 글씨와 색깔 부분만, 버튼 테두리 안쪽으로 딱 맞게 찍기.</li>
+            <li><strong class="is-bad">안 좋은 예</strong> — 팝업 창 전체, 버튼 바깥의 흰 배경·주문 금액·메뉴 이름·시간 표시까지 함께 찍기. (주문이 바뀔 때마다 숫자가 달라져 인식이 안 됩니다.)</li>
+          </ul>
+
+          <h3>그래도 안 잡힐 때</h3>
+          <ul>
+            <li>버튼 사진은 해당 앱(배민·쿠팡이츠 등)의 팝업이 가려지지 않은 상태에서 찍었는지 확인해 주세요.</li>
+            <li>너무 자주 잘못 누르면 <strong>[설정 열기] → 일치율</strong>을 조금 높여 보세요 (예: 0.75 → 0.85).</li>
+            <li>반대로 진짜 주문을 놓치면 <strong>일치율</strong>을 조금 낮추거나 버튼을 다시 찍어 주세요.</li>
+          </ul>
+
+          <p class="detail-note__foot">파이썬을 따로 설치할 필요 없이 프로그램 안에서 바로 찍을 수 있습니다.</p>
+        </div>
+      </details>
     </div>
   </section>
 </main>
