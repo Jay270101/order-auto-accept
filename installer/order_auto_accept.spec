@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""주문자동수락 v2.5.2 — PyInstaller 설정 (설치파일용 단일 배포 폴더).
+"""주문자동수락 v2.5.3 — PyInstaller 설정 (설치파일용 단일 배포 폴더).
 
 installer\\build_installer.bat 이 이 파일로 dist\\주문자동수락 폴더를 만듭니다.
   · gui.pyw 를 창 없는 프로그램(console=False)으로 묶습니다.

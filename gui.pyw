@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""주문자동수락 v2.5.2 — 미니 앱 창 (배민 · 쿠팡이츠 · 요기요 · 땡겨요)
+"""주문자동수락 v2.5.3 — 미니 앱 창 (배민 · 쿠팡이츠 · 요기요 · 땡겨요)
 
 같은 폴더의 main.py(감시 규칙)·capture_button.py(버튼 캡처)·updater.py(자동 업데이트)·
 templates\\ 폴더와 함께 동작하는 미니 앱 창입니다. 검은 콘솔 창 없이 작은 창에서
@@ -224,6 +224,13 @@ v2.5.2 변경점 — 설치본(.exe) 원클릭 자동 업데이트
     "새 버전"으로 계속 안내하던 문제를 막습니다.
   · 구식 "1_설치.bat" 안내 문구(패키지 없음 · 패키지 불러오기 실패)를 설치본에 맞게 고쳤습니다.
 
+v2.5.3 변경점 — 미니 위젯 기본 자리를 화면 왼쪽 아래로
+  · 항상 위(-topmost=True) 는 그대로 유지합니다. 배민 [신규주문] 팝업은 화면 오른쪽 아래에
+    뜨는 경우가 많아, 위젯이 오른쪽 아래에 있으면 항상 위 위젯이 팝업을 가릴 수 있었습니다.
+  · 저장된 위젯 위치(widget_x, widget_y)가 없을 때의 기본 위치만 화면 왼쪽 아래
+    (x = 16, y = 작업표시줄 바로 위)로 바꿉니다. 끌어서 옮긴 위치는 예전처럼 그대로 기억합니다.
+    → 이미 v2.5.2 이하에서 오른쪽 아래에 위젯을 둔 분은 위젯을 한 번 끌어 왼쪽으로 옮기면 됩니다.
+
 단축키: F9 일시정지/재개, F10 종료.
 긴급 중단: 마우스를 화면 왼쪽 위 모서리로 (pyautogui FAILSAFE).
 """
@@ -256,7 +263,7 @@ ICON_ICO = ASSETS_DIR / "order_auto_accept.ico"
 ICON_PNG = ASSETS_DIR / "order_auto_accept.png"
 
 APP_NAME = "주문자동수락"
-APP_VERSION = "2.5.2"
+APP_VERSION = "2.5.3"
 #: v2.5.0: 창 맨 아래 제작자 표기 (재배포 금지 안내)
 CREATOR_LABEL = "제작: Jay27.01.01 · 무단 재배포 금지"
 #: Windows 작업표시줄이 pythonw.exe 기본 아이콘 대신 이 앱의 아이콘으로 묶이게 하는 ID
@@ -375,7 +382,7 @@ WIDGET_H = 74                               # 기본 세로
 WIDGET_BLINK_MS = 700                       # 상태등 점멸 주기 (ms)
 WIDGET_CLICK_TOLERANCE_PX = 5               # 이 이상 움직이면 클릭이 아니라 드래그
 WIDGET_CLICK_MAX_SEC = 0.8                  # 이보다 오래 누르고 있으면 클릭으로 안 봄
-WIDGET_MARGIN_RIGHT = 16                    # 기본 위치: 화면 우하단 여백
+WIDGET_MARGIN_LEFT = 16                     # 기본 위치: 화면 왼쪽 아래 여백 (v2.5.3)
 WIDGET_MARGIN_BOTTOM = 64                   # 작업표시줄 바로 위
 WIDGET_APP_SHORT = {"baemin": "배", "coupang": "쿠", "yogiyo": "요", "ddangyo": "땡"}
 #: v2.3.2: 2줄 빠른 버튼 바의 첫 버튼 글자
@@ -1366,6 +1373,17 @@ def clamp_widget_pos(x, y, w, h, screen_w, screen_h):
     max_x = max(0, int(screen_w) - int(w))
     max_y = max(0, int(screen_h) - int(h))
     return max(0, min(max_x, x)), max(0, min(max_y, y))
+
+
+def default_widget_pos(w, h, screen_w, screen_h):
+    """v2.5.3 — 저장된 위치가 없을 때 미니 위젯의 기본 자리: 화면 왼쪽 아래(작업표시줄 바로 위).
+
+    항상 위(-topmost) 위젯이 화면 오른쪽 아래에 뜨는 배민 [신규주문] 팝업을 가리지 않도록
+    왼쪽 아래에 둔다. 화면 밖으로 나가지 않게 clamp_widget_pos 로 보정한 좌표를 돌려준다.
+    """
+    x = WIDGET_MARGIN_LEFT
+    y = int(screen_h) - int(h) - WIDGET_MARGIN_BOTTOM
+    return clamp_widget_pos(x, y, w, h, screen_w, screen_h)
 
 
 def get_gui_prefs(path: Path = STATE_PATH) -> dict:
@@ -5407,14 +5425,12 @@ class MiniApp:
         )
 
     def _widget_start_pos(self, widget) -> tuple:
-        """위젯을 띄울 위치 — 저장된 마지막 위치(widget_x, widget_y), 없으면 우하단 작업표시줄 위."""
+        """위젯을 띄울 위치 — 저장된 마지막 위치(widget_x, widget_y), 없으면 왼쪽 아래 작업표시줄 위(v2.5.3)."""
         sw, sh = self._screen_size()
         saved = self.saved_widget_pos or {}
         if all(k in saved for k in ("x", "y")):
             return clamp_widget_pos(saved["x"], saved["y"], widget.w, widget.h, sw, sh)
-        x = sw - widget.w - WIDGET_MARGIN_RIGHT
-        y = sh - widget.h - WIDGET_MARGIN_BOTTOM
-        return clamp_widget_pos(x, y, widget.w, widget.h, sw, sh)
+        return default_widget_pos(widget.w, widget.h, sw, sh)
 
     def _on_widget_moved(self, x, y) -> None:
         """위젯을 끌어 놓은 위치를 gui_state.json 에 저장한다."""
