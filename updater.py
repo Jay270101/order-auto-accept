@@ -1,29 +1,39 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""주문자동수락 v2.1 — 자동 업데이트 (GitHub Releases)
+"""주문자동수락 v2.5.2 — 자동 업데이트 (GitHub Releases)
 
 미니 창 헤더의 [업데이트 확인] 버튼이 이 모듈을 부릅니다.
 
     update_config.json
-        current_version : 지금 설치된 버전 (예: "2.1.0")
+        current_version : 지금 설치된 버전 (예: "2.5.2")
         repo_url        : GitHub 저장소 주소 (예: https://github.com/아이디/저장소)
         manifest_url    : version.json 주소 (비워 두면 repo_url 로 자동 계산)
         asset_name      : 릴리즈에 올린 압축 파일 이름 (기본 delivery-auto-accept-v2.zip)
 
     version.json (GitHub Releases 에 올리는 파일)
         {
-          "version": "2.2.0",
-          "download_url": "https://github.com/.../releases/download/v2.2.0/delivery-auto-accept-v2.zip",
+          "version": "2.5.2",
+          "download_url": "https://github.com/.../releases/download/v2.5.2/delivery-auto-accept-v2.zip",
           "sha256": "…(선택)",
+          "installer_url": "https://github.com/.../releases/download/v2.5.2/OrderAutoAccept_Setup.exe",
+          "installer_sha256": "…(선택)",
           "notes": "바뀐 점 (선택)"
         }
 
-업데이트를 적용할 때
-  · templates\\ 폴더(버튼 사진)는 새 릴리즈 내용으로 통째로 덮어씁니다.
-  · config.json(사용자가 고른 ON/OFF·슬라이더 값)과 gui_state.json(테마·창 위치·오늘 건수),
-    update_config.json(GitHub 주소)은 그대로 보존합니다.
-  · 먼저 backup\\v<옛버전>_<시각>\\ 폴더에 백업하고, 도중에 실패하면 백업으로 되돌립니다(롤백).
-  · logs\\ 폴더는 건드리지 않습니다(기록 유지).
+업데이트를 적용할 때 — 두 가지 경로가 있습니다.
+  1) 설치본(.exe · PyInstaller frozen 실행) — v2.5.2
+       · version.json 의 installer_url(없으면 repo_url + 릴리즈 태그) 로
+         OrderAutoAccept_Setup.exe 를 %TEMP%\\order_auto_accept_update\\ 에 내려받고
+         MZ 서명 · 최소 크기 · installer_sha256 을 검사합니다.
+       · launch_installer() 가 /SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS 로 실행하고,
+         앱은 스스로 종료합니다. 설치가 끝나면 setup.iss [Run] 이 프로그램을 다시 켭니다.
+         설치는 Program Files 에만 쓰고, 사용자 설정(%APPDATA%\\주문자동수락)은 건드리지 않습니다.
+  2) 파이썬(.py) 실행 — 예전 그대로 .zip 을 받아 아래 규칙으로 적용합니다.
+       · templates\\ 폴더(버튼 사진)는 새 릴리즈 내용으로 통째로 덮어씁니다.
+       · config.json(사용자가 고른 ON/OFF·슬라이더 값)과 gui_state.json(테마·창 위치·오늘 건수),
+         update_config.json(GitHub 주소)은 그대로 보존합니다.
+       · 먼저 backup\\v<옛버전>_<시각>\\ 폴더에 백업하고, 도중에 실패하면 백업으로 되돌립니다(롤백).
+       · logs\\ 폴더는 건드리지 않습니다(기록 유지).
 
 이 파일은 tkinter 를 쓰지 않습니다. 그래서 콘솔/테스트에서 그대로 실행해 볼 수 있습니다.
 """
@@ -36,6 +46,8 @@ import os
 import re
 import shutil
 import socket
+import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -49,6 +61,16 @@ UPDATE_CONFIG_PATH = BASE_DIR / "update_config.json"
 APP_NAME = "주문자동수락"
 FALLBACK_VERSION = "2.1.0"
 DEFAULT_ASSET_NAME = "delivery-auto-accept-v2.zip"
+
+# ---- v2.5.2: 설치본(.exe) 자동 업데이트 ---------------------------------------
+#: GitHub Releases 에 올리는 설치 파일 이름 (ASCII — 한글 파일명은 Releases 가 보존하지 못한다)
+INSTALLER_EXE_NAME = "OrderAutoAccept_Setup.exe"
+#: 설치 파일 최소 크기(바이트). PyInstaller 앱이 통째로 들어 있어 실제로는 수십 MB 다.
+INSTALLER_MIN_BYTES = 1024 * 1024
+#: 내려받은 설치 파일을 두는 %TEMP% 아래 폴더 이름
+INSTALLER_UPDATE_DIR_NAME = "order_auto_accept_update"
+#: 조용한 설치는 진행 창만 보이고(마법사 없음), 실행 중인 앱을 닫고(/CLOSEAPPLICATIONS), 끝나면 다시 켜려고 시도한다
+INSTALLER_SILENT_ARGS = ("/SILENT", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS")
 
 # ---- v2.5.0: 원격 스위치 · 공지 (status.json) --------------------------------
 #: status.json 기본 주소 — GitHub main 브랜치의 status.json 을 그대로 읽는다
@@ -210,6 +232,25 @@ def download_url_from(cfg: dict, manifest: dict) -> str:
     if not repo or not version:
         return ""
     return f"{repo}/releases/download/v{version}/{asset}"
+
+
+def installer_url_from(cfg: dict, manifest: dict) -> str:
+    """v2.5.2 — 설치본(.exe) 업데이트 파일 주소.
+
+    manifest 의 installer_url 이 있으면 그것을 먼저 쓰고, 없으면
+    repo_url + /releases/download/v{version}/OrderAutoAccept_Setup.exe 로 만든다.
+    """
+    manifest = manifest or {}
+    url = str(manifest.get("installer_url") or "").strip()
+    if url:
+        return url
+    repo = str((cfg or {}).get("repo_url") or "").strip().rstrip("/")
+    version = version_text(manifest.get("version") or "")
+    if version[:1] in ("v", "V"):
+        version = version[1:]
+    if not repo or not version:
+        return ""
+    return f"{repo}/releases/download/v{version}/{INSTALLER_EXE_NAME}"
 
 
 def status_url(cfg: dict | None = None) -> str:
@@ -388,6 +429,101 @@ def download_to_temp(url: str, timeout: float = 60.0, get_bytes=None,
     return Path(handle.name)
 
 
+# ---- v2.5.2: 설치본(.exe) 다운로드 · 실행 ---------------------------------------
+def installer_temp_path(temp_dir=None) -> Path:
+    """설치 파일을 저장할 자리 — %TEMP%\\order_auto_accept_update\\OrderAutoAccept_Setup.exe.
+
+    temp_dir 를 주면 그 아래에 같은 구조로 만든다(테스트용).
+    """
+    base = Path(temp_dir) if temp_dir is not None else Path(tempfile.gettempdir())
+    return base / INSTALLER_UPDATE_DIR_NAME / INSTALLER_EXE_NAME
+
+
+def _verify_installer_bytes(data: bytes, expected_sha256: str = "") -> None:
+    """설치 파일 내용 검사 — 최소 크기 · MZ 서명(PE 실행 파일) · sha256. 실패하면 UpdateError."""
+    if len(data) < INSTALLER_MIN_BYTES:
+        raise UpdateError("설치 파일 크기가 너무 작습니다 (내려받기 실패로 보입니다).")
+    if data[:2] != b"MZ":
+        raise UpdateError("설치 파일 형식이 올바르지 않습니다 (MZ 서명 없음).")
+    if expected_sha256:
+        actual = hashlib.sha256(data).hexdigest()
+        if actual.lower() != str(expected_sha256).strip().lower():
+            raise UpdateError("설치 파일이 손상되었습니다 (sha256 불일치).")
+
+
+def download_installer_to_temp(url: str, timeout: float = 180.0, get_bytes=None,
+                              expected_sha256: str = "", temp_dir=None) -> Path:
+    """v2.5.2 — 새 설치 파일(OrderAutoAccept_Setup.exe)을 임시 폴더로 내려받는다.
+
+    저장 위치: %TEMP%\\order_auto_accept_update\\OrderAutoAccept_Setup.exe
+    검사: MZ 시그니처 · 최소 1MB · expected_sha256(있으면 일치). 하나라도 어긋나면
+    받은 파일을 지우고 UpdateError 를 낸다.
+    """
+    if not url:
+        raise UpdateError("내려받을 설치 파일 주소가 없습니다.")
+    getter = get_bytes or http_get_bytes
+    try:
+        data = getter(url, timeout)
+    except urllib.error.HTTPError as exc:
+        raise UpdateError(f"설치 파일을 받지 못했습니다 (HTTP {exc.code}).")
+    except (urllib.error.URLError, socket.timeout, TimeoutError, OSError) as exc:
+        raise UpdateError(f"설치 파일을 받지 못했습니다: {exc}")
+    if isinstance(data, str):
+        data = data.encode("utf-8")
+    target = installer_temp_path(temp_dir)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.exists():
+            target.unlink()
+        with open(target, "wb") as fh:
+            fh.write(data)
+    except OSError as exc:
+        raise UpdateError(f"설치 파일을 저장하지 못했습니다: {exc}")
+    try:
+        _verify_installer_bytes(data, expected_sha256)
+    except UpdateError:
+        try:
+            target.unlink()
+        except OSError:
+            pass
+        raise
+    return target
+
+
+def launch_installer(installer_path: Path, silent: bool = True, popen=None,
+                     is_windows=None) -> dict:
+    """v2.5.2 — 내려받은 설치 파일(OrderAutoAccept_Setup.exe)을 실행한다.
+
+    Windows: subprocess.Popen([exe, /SILENT, /CLOSEAPPLICATIONS, /RESTARTAPPLICATIONS], close_fds=True)
+      · setup.iss 가 PrivilegesRequired=admin 이라 실행 파일 매니페스트는 asInvoker 이고,
+        Inno Setup 로더가 스스로 UAC 창을 띄운다 → 사용자가 [예]만 누르면 조용히 설치된다.
+      · 설치가 끝나면 setup.iss [Run] 의 Check: WizardSilent 줄이 프로그램을 다시 실행한다.
+    비 Windows(개발·테스트 PC): 실제로 실행하지 않고 실행 인자만 돌려준다.
+    popen 을 주입하면 실제 실행 없이 어떤 인자로 불렀는지 확인할 수 있다(테스트용).
+
+    반환: {'ok': True, 'launched': bool, 'args': [...], 'pid': int|None, 'silent': bool, 'message': str}
+    """
+    path = Path(installer_path)
+    args = [str(path)]
+    if silent:
+        args.extend(INSTALLER_SILENT_ARGS)
+    if is_windows is None:
+        is_windows = (os.name == "nt")
+    if popen is None and is_windows and not path.is_file():
+        raise UpdateError(f"설치 파일이 없습니다: {path}")
+    if popen is None and not is_windows:
+        return {"ok": True, "launched": False, "args": args, "pid": None,
+                "silent": bool(silent),
+                "message": "Windows 가 아니라 설치 파일을 실행하지 않고 실행 인자만 만들었습니다."}
+    runner = popen or subprocess.Popen
+    try:
+        proc = runner(args, close_fds=True)
+    except OSError as exc:
+        raise UpdateError(f"설치 파일을 실행하지 못했습니다: {exc}")
+    return {"ok": True, "launched": True, "args": args, "pid": getattr(proc, "pid", None),
+            "silent": bool(silent), "message": "설치 파일을 실행했습니다."}
+
+
 # ---------------------------------------------------------------------------
 # 4) 확인
 # ---------------------------------------------------------------------------
@@ -397,7 +533,8 @@ def check_for_update(cfg: dict | None = None, local_version: str | None = None,
 
     반환: {
       'ok': True/False, 'available': bool, 'configured': bool, 'message': str,
-      'local_version': str, 'remote_version': str, 'download_url': str, 'manifest': dict
+      'local_version': str, 'remote_version': str, 'download_url': str, 'manifest': dict,
+      'installer_url': str, 'installer_sha256': str, 'is_frozen': bool   # v2.5.2
     }
     주소가 비어 있으면 크래시 없이 configured=False, available=False 로 안내만 돌려준다.
     """
@@ -407,6 +544,9 @@ def check_for_update(cfg: dict | None = None, local_version: str | None = None,
         "ok": False, "available": False, "configured": is_configured(cfg),
         "message": "", "local_version": local, "remote_version": "",
         "download_url": "", "manifest": {},
+        # v2.5.2 — 설치본(.exe) 자동 업데이트용 정보
+        "installer_url": "", "installer_sha256": "",
+        "is_frozen": bool(getattr(sys, "frozen", False)),
     }
     if not result["configured"]:
         result["message"] = (
@@ -425,6 +565,8 @@ def check_for_update(cfg: dict | None = None, local_version: str | None = None,
     result["manifest"] = manifest
     result["remote_version"] = remote
     result["download_url"] = download_url_from(cfg, manifest)
+    result["installer_url"] = installer_url_from(cfg, manifest)
+    result["installer_sha256"] = str(manifest.get("installer_sha256") or "").strip()
     result["ok"] = True
     result["available"] = is_newer(remote, local)
     if result["available"]:
@@ -603,6 +745,8 @@ def main(argv=None) -> int:
         print(result["message"])
         if result["available"]:
             print(f"내려받기: {result['download_url']}")
+            if result.get("installer_url"):
+                print(f"설치 파일: {result['installer_url']}")
         return 0 if result["ok"] else 1
     if argv[0] in ("status", "--status"):
         result = check_remote_status(cfg)

@@ -1,5 +1,5 @@
 {
-  "_설명": "주문자동수락 v2.5.1 설정. dry_run이 false(배포판 기본값)이면 실제 클릭(실전 모드), true이면 실제 클릭 없이 감지 기록만 남깁니다. initial_click_delay_sec = 버튼을 처음 본 뒤 기다렸다가 화면을 한 번 더 확인하는 시간(초). 앱별 일치율은 apps.<앱>.confidence 로 저장됩니다. multiscale.scales 는 화면 배율이 다른 PC에서도 버튼 사진을 찾도록 함께 검사하는 템플릿 배율입니다(1.0 먼저 검사).",
+  "_설명": "주문자동수락 v2.5.2 설정. dry_run이 false(배포판 기본값)이면 실제 클릭(실전 모드), true이면 실제 클릭 없이 감지 기록만 남깁니다. initial_click_delay_sec = 버튼을 처음 본 뒤 기다렸다가 화면을 한 번 더 확인하는 시간(초). 앱별 일치율은 apps.<앱>.confidence 로 저장됩니다. multiscale.scales 는 화면 배율이 다른 PC에서도 버튼 사진을 찾도록 함께 검사하는 템플릿 배율입니다(1.0 먼저 검사).",
   "dry_run": false,
   "restore_mouse": true,
   "multiscale": {

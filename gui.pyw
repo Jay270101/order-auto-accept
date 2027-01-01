@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""주문자동수락 v2.5.1 — 미니 앱 창 (배민 · 쿠팡이츠 · 요기요 · 땡겨요)
+"""주문자동수락 v2.5.2 — 미니 앱 창 (배민 · 쿠팡이츠 · 요기요 · 땡겨요)
 
 같은 폴더의 main.py(감시 규칙)·capture_button.py(버튼 캡처)·updater.py(자동 업데이트)·
 templates\\ 폴더와 함께 동작하는 미니 앱 창입니다. 검은 콘솔 창 없이 작은 창에서
@@ -205,6 +205,25 @@ v2.5.1 변경점 — 자기 영역 무시(마스킹) 완전 제거 · 실전 모
     파란 i(showinfo) 안내 아이콘으로 뜹니다. 공지·원격 안내도 showinfo 이고, 진짜 오류·실패
     일 때만 빨간 X(showerror)를 씁니다.
 
+v2.5.2 변경점 — 설치본(.exe) 원클릭 자동 업데이트
+  · 설치본(PyInstaller .exe)으로 실행 중일 때 [업데이트 확인] → "새 버전이 있습니다" → [예] 를 누르면
+    version.json 의 installer_url(없으면 repo_url + 릴리즈 태그) 로 OrderAutoAccept_Setup.exe 를
+    %TEMP%\\order_auto_accept_update\\ 에 자동으로 내려받습니다(헤더 문구: 확인 중... → 다운로드 중... →
+    설치 실행 중...). 크기(1MB 이상) · MZ 서명 · installer_sha256 을 검사하고, 하나라도 어긋나면
+    받은 파일을 지우고 오류 안내만 띄웁니다(앱은 그대로).
+  · 내려받기가 끝나면 updater.launch_installer() 가
+    OrderAutoAccept_Setup.exe /SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS 로 실행하고,
+    앱은 스스로 종료합니다(root.after 로 1.2초 뒤). setup.iss 는 PrivilegesRequired=admin 이라
+    Windows UAC 창이 뜨고, 사용자가 [예]만 누르면 조용히 설치됩니다.
+  · 설치가 끝나면 setup.iss [Run] 의 Check: WizardSilent 줄이 주문자동수락.exe 를 다시 실행합니다
+    (/SILENT 에는 완료 화면이 없어 기존 postinstall+skipifsilent 줄로는 다시 켜지지 않았습니다).
+    사용자 설정·버튼 사진(%APPDATA%\\주문자동수락)은 설치가 건드리지 않아 그대로 남습니다.
+  · 파이썬(.py) 실행이거나 installer_url 이 없으면 예전 .zip 경로를 그대로 씁니다.
+  · [업데이트 확인] 은 update_config.json 의 current_version 대신 지금 실행 중인 APP_VERSION 으로
+    비교합니다 — .exe 설치가 %APPDATA% 의 옛 current_version 을 덮지 않아 같은 버전을
+    "새 버전"으로 계속 안내하던 문제를 막습니다.
+  · 구식 "1_설치.bat" 안내 문구(패키지 없음 · 패키지 불러오기 실패)를 설치본에 맞게 고쳤습니다.
+
 단축키: F9 일시정지/재개, F10 종료.
 긴급 중단: 마우스를 화면 왼쪽 위 모서리로 (pyautogui FAILSAFE).
 """
@@ -237,7 +256,7 @@ ICON_ICO = ASSETS_DIR / "order_auto_accept.ico"
 ICON_PNG = ASSETS_DIR / "order_auto_accept.png"
 
 APP_NAME = "주문자동수락"
-APP_VERSION = "2.5.1"
+APP_VERSION = "2.5.2"
 #: v2.5.0: 창 맨 아래 제작자 표기 (재배포 금지 안내)
 CREATOR_LABEL = "제작: Jay27.01.01 · 무단 재배포 금지"
 #: Windows 작업표시줄이 pythonw.exe 기본 아이콘 대신 이 앱의 아이콘으로 묶이게 하는 ID
@@ -385,6 +404,12 @@ UPDATE_STATUS_LATEST = "현재 최신 버전입니다"
 UPDATE_STATUS_NEEDED = "업데이트가 필요합니다"
 UPDATE_STATUS_FAILED = "확인 실패"
 UPDATE_STATUS_UNCONFIGURED = "업데이트 주소 미설정"
+# ---- v2.5.2: 설치본(.exe) 자동 업데이트 진행 문구 -----------------------------
+UPDATE_STATUS_DOWNLOADING = "다운로드 중..."
+UPDATE_STATUS_INSTALLING = "설치 실행 중..."
+#: 설치 파일을 실행한 뒤 앱을 스스로 종료하기까지 기다리는 시간(ms)
+#: — UAC 창이 뜨는 동안 앱이 먼저 꺼져 Inno Setup 이 .exe 를 덮어쓸 수 있게 한다
+INSTALLER_QUIT_DELAY_MS = 1200
 #: 위젯은 테마와 상관없이 항상 차콜 다크 카드 (파란색 없음)
 WIDGET_PALETTE = {
     "bg": "#1F232B",
@@ -2025,7 +2050,7 @@ class WatchEngine:
         cv2 = getattr(core, "cv2", None)
         if pag is None or np is None or cv2 is None or not hasattr(core, "find_match"):
             self.paused = True
-            self._emit("notice", level="error", text="패키지 없음 — 1_설치.bat 먼저 실행")
+            self._emit("notice", level="error", text="패키지 없음 — 프로그램을 다시 설치해 주세요")
             return
         try:
             pag.FAILSAFE = True  # 마우스를 화면 왼쪽 위 모서리로 옮기면 즉시 중단
@@ -4982,6 +5007,8 @@ class MiniApp:
             self._handle_update_checked(data)
         elif kind == "update_applied":
             self._handle_update_applied(data)
+        elif kind == "installer_update":
+            self._handle_installer_ready(data)
         elif kind == "status_checked":
             self._handle_status_checked(data)
 
@@ -6322,6 +6349,9 @@ class MiniApp:
         def worker():
             try:
                 cfg = upd.load_update_config(cfg_path)
+                # v2.5.2: 설치본(.exe)은 %APPDATA% 의 update_config.json 이 옛 버전(2.5.1)을 가리킬 수 있다.
+                # 지금 실행 중인 APP_VERSION 으로 비교해야 같은 버전을 "새 버전"으로 계속 안내하지 않는다.
+                cfg["current_version"] = APP_VERSION
                 result = upd.check_for_update(cfg)
             except Exception as exc:  # 어떤 상황에서도 창이 꺼지지 않게
                 result = {"ok": False, "available": False, "configured": True,
@@ -6341,10 +6371,24 @@ class MiniApp:
             return  # 자동 확인: 헤더 상태 문구만 조용히 바꿔 둔다 (팝업·기록 없음)
         if data.get("available"):
             self.add_log("test", f"새 버전 v{data.get('remote_version')} 있음")
-            if not self._ask_yes_no("업데이트", message + "\n\n지금 내려받아 적용할까요?"):
+            if self._installer_update_available(data):
+                # v2.5.2: 설치본(.exe) — 새 설치 파일을 내려받아 자동 설치·재실행
+                prompt = (
+                    message
+                    + f"\n\n새 버전 v{data.get('remote_version')} 설치 파일을 내려받아 자동으로 설치할까요?\n"
+                    "· 내려받는 동안 10~30초 정도 걸립니다.\n"
+                    "· 설치 화면이 뜨면 [예]를 눌러 주세요. 자동으로 설치되고, 끝나면 프로그램이 저절로 다시 켜집니다.\n"
+                    "· 설정과 버튼 사진은 그대로 남습니다."
+                )
+            else:
+                prompt = message + "\n\n지금 내려받아 적용할까요?"
+            if not self._ask_yes_no("업데이트", prompt):
                 self.add_log("info", "업데이트 취소", show=False)
                 return
-            self._start_update_download(data.get("manifest") or {})
+            if self._installer_update_available(data):
+                self._start_installer_update(data)
+            else:
+                self._start_update_download(data.get("manifest") or {})
             return
         level = "info" if data.get("ok") or not data.get("configured") else "error"
         self.add_log(level, message.replace("\n", " ") if message else "업데이트 확인 완료")
@@ -6370,6 +6414,76 @@ class MiniApp:
             self.ui_queue.put(("update_applied", report))
 
         threading.Thread(target=worker, name="update-apply", daemon=True).start()
+
+    def _is_frozen_app(self) -> bool:
+        """v2.5.2 — PyInstaller 설치본(.exe)으로 실행 중인지."""
+        if getattr(getattr(self, "paths", None), "frozen", False):
+            return True
+        return bool(getattr(sys, "frozen", False))
+
+    def _installer_update_available(self, data: dict) -> bool:
+        """v2.5.2 — 설치본(.exe) 자동 업데이트를 쓸지 결정한다.
+
+        설치본(.exe)으로 실행 중이고(결과의 is_frozen 또는 실행 경로 기준) 새 설치 파일 주소가 있을 때만 True.
+        파이썬(.py) 실행이거나 installer_url 이 없으면 예전 .zip 업데이트를 쓴다.
+        """
+        data = data or {}
+        frozen = bool(data.get("is_frozen")) or self._is_frozen_app()
+        return bool(frozen and str(data.get("installer_url") or "").strip())
+
+    def _start_installer_update(self, data: dict) -> None:
+        """v2.5.2 — 설치본 자동 업데이트: 새 OrderAutoAccept_Setup.exe 내려받기 → 실행.
+
+        스레드에서 updater.download_installer_to_temp() → updater.launch_installer() 를 호출하고
+        결과를 ui_queue 로 보낸다. 성공하면 _handle_installer_ready 가 앱을 스스로 종료한다.
+        """
+        upd = self.updater
+        if upd is None:
+            self._update_busy = False
+            return
+        self._update_busy = True
+        self._set_update_status(UPDATE_STATUS_DOWNLOADING)
+        self.add_log("info", "새 버전 설치 파일을 내려받는 중…", show=False)
+        url = str(data.get("installer_url") or "")
+        sha = str(data.get("installer_sha256") or "")
+        remote = str(data.get("remote_version") or "")
+
+        def worker():
+            try:
+                installer = upd.download_installer_to_temp(url, expected_sha256=sha)
+                report = dict(upd.launch_installer(installer, silent=True) or {})
+                report.setdefault("ok", True)
+                report["installer_path"] = str(installer)
+                report["remote_version"] = remote
+            except Exception as exc:
+                report = {"ok": False, "message": f"설치 파일을 내려받아 실행하지 못했습니다: {exc}",
+                          "remote_version": remote}
+            self.ui_queue.put(("installer_update", report))
+
+        threading.Thread(target=worker, name="update-installer", daemon=True).start()
+
+    def _handle_installer_ready(self, data: dict) -> None:
+        """v2.5.2 — 설치 파일 실행 결과.
+
+        성공: 헤더 문구를 '설치 실행 중...' 으로 바꾸고 잠시 뒤(1.2초) 앱을 스스로 종료한다.
+          → Inno Setup 이 Program Files 의 .exe 를 덮어쓸 수 있고, 설치가 끝나면 setup.iss [Run] 이
+            Check: WizardSilent 로 프로그램을 다시 실행한다.
+        실패: 헤더 문구 '확인 실패' + 오류 안내(앱은 그대로).
+        """
+        self._update_busy = False
+        data = dict(data or {})
+        if not data.get("ok"):
+            self._set_update_status(UPDATE_STATUS_FAILED)
+            self.add_log("error", "업데이트 설치 파일 실행 실패")
+            self._show_message("업데이트", str(data.get("message") or "설치 파일을 실행하지 못했습니다."))
+            return
+        remote = str(data.get("remote_version") or "")
+        self._set_update_status(UPDATE_STATUS_INSTALLING)
+        self.add_log("accept", f"v{remote} 자동 설치 시작 — 잠시 뒤 자동으로 다시 켜집니다")
+        try:
+            self._installer_quit_job = self.root.after(INSTALLER_QUIT_DELAY_MS, self.quit)
+        except Exception:
+            self.quit()
 
     def _handle_update_applied(self, data: dict) -> None:
         self._update_busy = False
@@ -6413,7 +6527,8 @@ class MiniApp:
             return
         self._quitting = True
         # v2.3.2: 러닝타임·자동 업데이트 확인 예약 취소
-        for _job in ("_runtime_job", "_auto_check_job", "_geometry_job", "_auto_status_job"):
+        for _job in ("_runtime_job", "_auto_check_job", "_geometry_job", "_auto_status_job",
+                     "_installer_quit_job"):
             job = getattr(self, _job, None)
             if job is not None:
                 try:
@@ -6549,7 +6664,7 @@ def run_gui(base_dir: Path | None = None, paths: AppPaths | None = None) -> int:
     if import_error is not None:
         _show_fatal(
             base_dir,
-            "필요한 패키지를 불러오지 못했습니다.\n먼저 1_설치.bat 을 실행해 주세요.\n\n" + str(import_error),
+            "필요한 패키지를 불러오지 못했습니다.\n프로그램을 다시 설치해 주세요.\n\n" + str(import_error),
         )
         return 1
 

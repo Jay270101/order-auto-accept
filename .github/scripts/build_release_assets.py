@@ -5,12 +5,13 @@
 만드는 것:
   1) delivery-auto-accept-v2.zip  — 슬림 배포본
        · 실행 파일은 `주문자동수락.bat` 하나만
-       · v2.5.1 프로그램 파일 + 공식 버튼 사진 5장(templates/)
+       · v2.5.2 프로그램 파일 + 공식 버튼 사진 5장(templates/)
   2) version.json                 — 프로그램 [업데이트 확인] 이 읽는 버전 안내표
+       · download_url/sha256 (zip) 에 더해 v2.5.2 부터 installer_url · installer_sha256 (설치본 .exe) 도 넣는다
   3) release_body.md              — GitHub Release 본문
 
 사용 예 (저장소 루트에서):
-  python .github/scripts/build_release_assets.py --tag v2.5.1 --out release
+  python .github/scripts/build_release_assets.py --tag v2.5.2 --out release
 """
 from __future__ import annotations
 
@@ -63,6 +64,7 @@ TEMPLATE_PNGS = {
 #: 버전별 짧은 변경 요약 (version.json notes · Release 본문 머리말)
 VERSION_NOTES = {
     "2.5.1": "자기 영역 무시(마스킹) 완전 제거 · 배포판 실전 모드 기본값 · 업데이트 안내 아이콘 개선",
+    "2.5.2": "설치본(.exe) 원클릭 자동 업데이트 — [업데이트 확인] 한 번으로 새 설치 파일 자동 다운로드 · 자동 설치 · 자동 재실행",
 }
 
 RELEASE_BODY = """# 주문자동수락 {tag}
@@ -93,7 +95,7 @@ RELEASE_BODY = """# 주문자동수락 {tag}
 
 ## 기존 사용자 업데이트 방법
 
-- 프로그램 상단 **[업데이트 확인]** → "새 버전이 있습니다" → **[예]** → 자동 적용
+- 프로그램 상단 **[업데이트 확인]** → **[예]** → 새 `{exe_name}` 를 자동으로 내려받아 설치하고, 설치가 끝나면 프로그램이 저절로 다시 켜집니다. (v2.5.2 이상 · Windows 가 관리자 권한을 물으면 **[예]**)
 - 또는 기존 설치 위에 새 `{exe_name}` 를 실행해 덮어 설치 (설정 · 버튼 사진 유지)
 
 ## 주의 사항
@@ -117,7 +119,7 @@ def resolve_tag(args: argparse.Namespace) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tag", default="", help="릴리스 태그 (예: v2.5.1)")
+    ap.add_argument("--tag", default="", help="릴리스 태그 (예: v2.5.2)")
     ap.add_argument("--out", default="release", help="산출물 폴더")
     ap.add_argument("--exe", default=str(Path("installer") / "dist" / EXE_NAME), help="빌드된 설치 파일 경로")
     args = ap.parse_args()
@@ -145,6 +147,11 @@ def main() -> int:
     if "OutputBaseFilename=OrderAutoAccept_Setup" not in iss:
         print("setup.iss OutputBaseFilename 이 OrderAutoAccept_Setup 이 아닙니다", file=sys.stderr)
         return 1
+    # v2.5.2: .exe 자동 업데이트 — 설치가 앱을 닫고, /SILENT 설치 뒤 [Run] 이 앱을 다시 켜야 한다
+    for needle in ("CloseApplications=yes", "RestartApplications=yes", "Check: WizardSilent"):
+        if needle not in iss:
+            print(f"setup.iss 에 {needle} 가 없습니다 (자동 업데이트에 필요)", file=sys.stderr)
+            return 1
     gui_head = Path("gui.pyw").read_text(encoding="utf-8")
     if f'APP_VERSION = "{version}"' not in gui_head:
         print(f"gui.pyw APP_VERSION 이 {version} 이 아닙니다", file=sys.stderr)
@@ -203,20 +210,7 @@ def main() -> int:
     zip_bytes = zip_path.read_bytes()
     sha256 = hashlib.sha256(zip_bytes).hexdigest()
 
-    # ---- 2) version.json ----
-    notes = f"주문자동수락 {tag} 공식 배포 버전 (제작: Jay27.01.01)"
-    if version in VERSION_NOTES:
-        notes += " — " + VERSION_NOTES[version]
-    version_json = {
-        "version": version,
-        "download_url": f"{REPO_URL}/releases/download/{tag}/{ZIP_NAME}",
-        "sha256": sha256,
-        "notes": notes,
-    }
-    (out_dir / "version.json").write_text(
-        json.dumps(version_json, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
-    # ---- 3) 설치 파일 복사 ----
+    # ---- 2) 설치 파일 복사 (+ sha256 — version.json 의 installer_sha256 에 쓴다) ----
     exe_src = Path(args.exe)
     if not exe_src.is_file():
         print(f"설치 파일이 없습니다: {exe_src}", file=sys.stderr)
@@ -225,6 +219,22 @@ def main() -> int:
     exe_dst.write_bytes(exe_src.read_bytes())
     exe_bytes = exe_dst.read_bytes()
     exe_sha = hashlib.sha256(exe_bytes).hexdigest()
+
+    # ---- 3) version.json ----
+    notes = f"주문자동수락 {tag} 공식 배포 버전 (제작: Jay27.01.01)"
+    if version in VERSION_NOTES:
+        notes += " — " + VERSION_NOTES[version]
+    version_json = {
+        "version": version,
+        "download_url": f"{REPO_URL}/releases/download/{tag}/{ZIP_NAME}",
+        "sha256": sha256,
+        # v2.5.2: 설치본(.exe) 자동 업데이트 — 설치본 프로그램이 이 두 값으로 새 설치 파일을 받고 검증한다
+        "installer_url": f"{REPO_URL}/releases/download/{tag}/{EXE_NAME}",
+        "installer_sha256": exe_sha,
+        "notes": notes,
+    }
+    (out_dir / "version.json").write_text(
+        json.dumps(version_json, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     # ---- 4) Release 본문 ----
     changes = "- " + VERSION_NOTES.get(version, "정식 배포 버전입니다.")

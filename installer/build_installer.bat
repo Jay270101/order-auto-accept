@@ -4,10 +4,10 @@ cd /d "%~dp0"
 set "PF=%ProgramFiles%"
 set "PF86=%ProgramFiles(x86)%"
 set "ROOT=%~dp0.."
-title Order Auto Accept v2.5.1 - Build Installer
+title Order Auto Accept v2.5.2 - Build Installer
 
 echo ============================================================
-echo   Order Auto Accept v2.5.1 - Build Installer
+echo   Order Auto Accept v2.5.2 - Build Installer
 echo   Builds the app folder and the installer .exe
 echo   (c) Jay27.01.01 - Do not redistribute without permission
 echo ============================================================
