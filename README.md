@@ -4,7 +4,7 @@
 
 > **공식 홈페이지 · 다운로드** → https://jay270101.github.io/order-auto-accept/
 >
-> **최신 버전 받기** → https://github.com/jay270101/order-auto-accept/releases/latest
+> **설치 파일 바로 받기** → https://github.com/jay270101/order-auto-accept/releases/latest/download/OrderAutoAccept_Setup.exe
 
 ---
 
@@ -21,25 +21,17 @@
 
 ## 설치 및 실행
 
-### 방법 1 — 설치 파일 (권장)
-
-1. [최신 릴리즈](https://github.com/jay270101/order-auto-accept/releases/latest)에서 **`주문자동수락_설치.exe`** 를 내려받아 실행합니다.
+1. [최신 릴리즈](https://github.com/jay270101/order-auto-accept/releases/latest)에서 **`OrderAutoAccept_Setup.exe`** 를 내려받아 실행합니다.
 2. 처음 실행 시 **“Windows의 PC 보호”** 창이 뜨면 **[추가 정보] → [실행]** 을 눌러 주세요. (무료로 만든 프로그램이라 아직 코드 서명이 없어 뜨는 안내입니다)
-3. 설치가 끝나면 바탕화면의 **주문자동수락** 아이콘으로 실행합니다. 설정과 버튼 사진은 `%APPDATA%\주문자동수락` 에 보관됩니다.
-
-### 방법 2 — 압축 파일 (Python이 설치된 PC)
-
-1. [최신 릴리즈](https://github.com/jay270101/order-auto-accept/releases/latest)에서 `delivery-auto-accept-v2.zip` 을 내려받아 압축을 풉니다.
-2. 폴더를 **한글 경로가 아닌 곳**(예: `C:\auto_accept`)에 두는 것을 권장합니다.
-3. 폴더 안의 **`주문자동수락.bat`** 을 더블클릭합니다. (처음 한 번은 필요한 패키지를 자동으로 설치합니다)
-4. Python이 없다면 https://www.python.org/downloads/ 에서 설치해 주세요. (설치 첫 화면에서 `Add python.exe to PATH` 체크)
-
-- 지원 운영체제: Windows 10 / 11
+3. 설치가 끝나면 바탕화면의 **주문자동수락** 아이콘으로 실행합니다.
+   - 설치 후 프로그램 이름 · 바탕화면 아이콘 · 제어판 표시 이름은 한글 **주문자동수락** 그대로입니다.
+   - 설정과 버튼 사진은 `%APPDATA%\주문자동수락` 에 보관되어, 업데이트해도 유지됩니다.
+4. 지원 운영체제: Windows 10 / 11
 
 ## 최신 버전 — v2.5.1
 
 - **자기 영역 무시(마스킹) 완전 제거** — 메인 창·미니 위젯을 어느 자리에 두어도 화면을 가리지 않고 버튼을 찾아 클릭합니다.
-- **실전 모드 기본값** — 설치·압축 해제 후 처음부터 바로 실전 모드(`dry_run: false`)로 시작합니다.
+- **실전 모드 기본값** — 설치 후 처음부터 바로 실전 모드(`dry_run: false`)로 시작합니다.
 - **업데이트 안내 아이콘** — "현재 최신 버전입니다" 같은 정상 안내는 빨간 X 대신 파란 i 아이콘으로 표시합니다.
 - **업데이트 확인 개선** — GitHub 요청에 `Accept: */*` 헤더 추가, 저장소 주소를 `Jay270101` 로 정리했습니다.
 
@@ -48,7 +40,7 @@
 ## 기존 사용자 업데이트 방법
 
 - 프로그램 상단 **[업데이트 확인]** → "새 버전이 있습니다" → **[예]** → 자동 적용
-- 또는 기존 설치 위에 새 `주문자동수락_설치.exe` 를 실행해 덮어 설치 (설정 · 버튼 사진 유지)
+- 또는 기존 설치 위에 새 `OrderAutoAccept_Setup.exe` 를 실행해 덮어 설치 (설정 · 버튼 사진 유지)
 
 ## 저장소 구성
 
@@ -59,10 +51,10 @@
 | `status.json` | 프로그램이 실행 시 확인하는 원격 공지 · 스위치 파일 |
 | `gui.pyw`, `main.py`, `updater.py`, `capture_button.py` | 프로그램 본체 |
 | `config.json`, `update_config.json` | 기본 설정 · 업데이트 설정 |
-| `주문자동수락.bat` | 압축 배포본용 실행 파일 |
+| `주문자동수락.bat` | 프로그램 실행 배치 파일 |
 | `templates/` | 배달앱 [주문 수락] 버튼 사진 5장 |
 | `installer/` | PyInstaller(.spec) · Inno Setup(`setup.iss`) 설치 파일 빌드 파일 |
-| `.github/workflows/build-windows.yml` | 태그(`v*`) 푸시 시 Windows 설치 파일 자동 빌드 · 릴리즈 업로드 |
+| `.github/scripts/build_release_assets.py` | 릴리즈 산출물(설치 파일 이름 정리 · 버전 안내표) 생성 스크립트 |
 
 ## 주의 사항
 
