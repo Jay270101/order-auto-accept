@@ -325,6 +325,42 @@
     box-shadow: var(--shadow-sm);
   }
 
+  .quick-guide {
+    width: 100%;
+    max-width: 640px;
+    margin: 14px auto 0;
+    padding: 16px 20px;
+    text-align: left;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .quick-guide__title {
+    margin: 0 0 8px;
+    font-size: .98rem;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+  }
+
+  .quick-guide ol,
+  .quick-guide ul {
+    margin: 0;
+    padding-left: 20px;
+  }
+
+  .quick-guide li {
+    font-size: .95rem;
+    line-height: 1.62;
+    color: var(--ink-2);
+  }
+
+  .quick-guide li + li { margin-top: 4px; }
+
+  .quick-guide li strong { font-weight: 800; color: var(--ink); }
+
   /* ───── 공통 섹션 ───── */
   .section {
     padding: clamp(30px, 5vw, 58px) 0;
@@ -624,8 +660,22 @@
         </button>
         <p id="copy-status" style="margin:6px 0 0;min-height:18px;font-size:13px;font-weight:600;color:#15803D;" aria-live="polite"></p>
         <p class="dl-status" id="dl-status" aria-live="polite">최신 버전 정보를 확인하고 있어요…</p>
-        <p class="hero__note">Windows 전용 · 무료 · 아래 버튼을 누르면 설치 파일(<strong>OrderAutoAccept_Setup.exe</strong>)을 바로 받습니다.<br>처음 실행 시 “Windows의 PC 보호”(SmartScreen) 창이 뜨면 <strong>[추가 정보] → [실행]</strong>을 누르면 됩니다.</p>
-        <p class="hero__caution">보조 프로그램이며 최종 주문 확인 책임은 각 매장에 있습니다.</p>
+        <div class="quick-guide">
+          <p class="quick-guide__title">설치 방법</p>
+          <ol>
+            <li><strong>OrderAutoAccept_Setup.exe</strong> 받기</li>
+            <li>받은 파일 실행</li>
+            <li>파란 경고가 뜨면 <strong>[추가 정보] → [실행]</strong></li>
+          </ol>
+        </div>
+        <div class="quick-guide">
+          <p class="quick-guide__title">꼭 알아두실 점</p>
+          <ul>
+            <li><strong>처음 경고 창</strong> — 무료 개인 배포라 “Windows의 PC 보호” 창이 뜰 수 있어요. (<strong>추가 정보 → 실행</strong>)</li>
+            <li><strong>PC 화질·배율 차이</strong> — 모니터 해상도·배율이나 배달앱 버전에 따라 버튼 인식이 안 될 수 있어요. 그땐 <strong>[설정 열기]</strong>에서 버튼 사진을 다시 찍어 주세요.</li>
+            <li><strong>보조 프로그램</strong> — 처음 며칠은 주문 들어올 때 함께 확인해 주시고, 최종 주문 확인 책임은 각 매장에 있어요.</li>
+          </ul>
+        </div>
       </div>
     </div>
   </section>
