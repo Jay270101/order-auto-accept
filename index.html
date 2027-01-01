@@ -597,10 +597,6 @@
       <img src="assets/icon.png" width="32" height="32" alt="">
       <span>주문자동수락</span>
     </a>
-    <a class="topbar__link" href="https://github.com/jay270101/order-auto-accept/releases/latest" target="_blank" rel="noopener noreferrer">
-      GitHub 릴리스
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg>
-    </a>
   </div>
 </header>
 
@@ -619,16 +615,16 @@
       <p class="badge-maker">제작: Jay27.01.01 · 무단 재배포 금지</p>
 
       <div class="hero__cta">
-        <a id="download-btn" class="btn-download" href="https://github.com/jay270101/order-auto-accept/releases/latest" target="_blank" rel="noopener noreferrer">
+        <a id="download-btn" class="btn-download" href="https://github.com/jay270101/order-auto-accept/releases/latest/download/OrderAutoAccept_Setup.exe" target="_blank" rel="noopener noreferrer">
           <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
-          <span>무료 다운로드 (최신 버전)</span>
+          <span>주문자동수락 설치파일(.exe) 다운로드</span>
         </a>
         <button id="copy-link-btn" type="button" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;padding:13px 24px;border-radius:999px;border:1.5px solid #D97706;background:#FFFFFF;color:#92400E;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(35,33,30,0.06);">
           <span>📋 PC로 보낼 링크 복사 (폰에서 보실 때)</span>
         </button>
         <p id="copy-status" style="margin:6px 0 0;min-height:18px;font-size:13px;font-weight:600;color:#15803D;" aria-live="polite"></p>
         <p class="dl-status" id="dl-status" aria-live="polite">최신 버전 정보를 확인하고 있어요…</p>
-        <p class="hero__note">Windows 전용 · 무료 · 설치 파일(<strong>주문자동수락_설치.exe</strong>)을 받아 실행해 주세요.<br>처음 실행 시 “Windows의 PC 보호”(SmartScreen) 창이 뜨면 <strong>[추가 정보] → [실행]</strong>을 누르면 됩니다.<br>혹시 영어 GitHub 화면이 뜨면 맨 아래 <strong>Assets</strong>에서 첫 번째 파일을 눌러 주세요.</p>
+        <p class="hero__note">Windows 전용 · 무료 · 아래 버튼을 누르면 설치 파일(<strong>OrderAutoAccept_Setup.exe</strong>)을 바로 받습니다.<br>처음 실행 시 “Windows의 PC 보호”(SmartScreen) 창이 뜨면 <strong>[추가 정보] → [실행]</strong>을 누르면 됩니다.</p>
         <p class="hero__caution">보조 프로그램이며 최종 주문 확인 책임은 각 매장에 있습니다.</p>
       </div>
     </div>
@@ -713,17 +709,15 @@
 (function () {
   'use strict';
 
-  /* ── 1. 스마트 다운로드 링크 ─────────────────────────────
-     GitHub 최신 릴리스를 조회해서
-       1) 주문자동수락_설치.exe 자산이 있으면 → 그 직통 링크
-       2) 없으면 delivery-auto-accept-v2.zip 자산 직통 링크
-       3) 조회 실패(또는 자산 없음·릴리스 없음) → /releases/latest 페이지
+  /* ── 1. 설치 파일(.exe) 다운로드 링크 ─────────────────────
+     홈페이지에서는 설치 파일(.exe) 하나만 보여 주고 받을 수 있게 합니다.
+       1) GitHub 최신 릴리스에 OrderAutoAccept_Setup.exe 자산이 있으면 → 그 직통 링크
+       2) 없으면(또는 조회 실패) → releases/latest/download/OrderAutoAccept_Setup.exe 고정 주소
+     다른 파일로는 절대 연결하지 않습니다.
   */
   var REPO = 'jay270101/order-auto-accept';
-  var RELEASES_PAGE = 'https://github.com/' + REPO + '/releases/latest';
-  var ZIP_DIRECT = 'https://github.com/' + REPO + '/releases/latest/download/delivery-auto-accept-v2.zip';
-  var EXE_NAME = '주문자동수락_설치.exe';
-  var ZIP_NAME = 'delivery-auto-accept-v2.zip';
+  var EXE_NAME = 'OrderAutoAccept_Setup.exe';
+  var EXE_DIRECT = 'https://github.com/' + REPO + '/releases/latest/download/' + EXE_NAME;
 
   var dlBtn = document.getElementById('download-btn');
   var dlStatus = document.getElementById('dl-status');
@@ -754,7 +748,11 @@
   }
 
   function resolveDownload() {
-    if (!dlBtn || typeof window.fetch !== 'function') return;
+    if (!dlBtn) return;
+    if (typeof window.fetch !== 'function') {
+      setDownload(EXE_DIRECT, EXE_NAME + ' 파일을 바로 받아요.', true);
+      return;
+    }
     fetch('https://api.github.com/repos/' + REPO + '/releases/latest', {
       headers: { 'Accept': 'application/vnd.github+json' },
       cache: 'no-store'
@@ -765,25 +763,15 @@
       var assets = data && Array.isArray(data.assets) ? data.assets : [];
       var tag = data && data.tag_name ? data.tag_name : '';
       var exe = findAsset(assets, EXE_NAME);
-      var zip;
 
       if (exe) {
         setDownload(exe.browser_download_url, (tag ? tag + ' · ' : '') + EXE_NAME + ' 파일을 바로 받아요.', true);
         return;
       }
-      zip = findAsset(assets, ZIP_NAME);
-      if (zip) {
-        setDownload(zip.browser_download_url, (tag ? tag + ' · ' : '') + ZIP_NAME + ' 파일을 바로 받아요.', true);
-        return;
-      }
-      if (data && data.html_url) {
-        // 릴리스는 있지만 두 파일이 목록에 없을 때 → 릴리스 페이지에서 받도록
-        setDownload(data.html_url, '최신 릴리스 페이지에서 받을 파일을 선택해 주세요.', false);
-        return;
-      }
-      setDownload(ZIP_DIRECT, ZIP_NAME + ' 파일을 바로 받아요.', true);
+      // 최신 릴리스에 설치 파일이 아직 없을 때: 고정 직통 주소를 그대로 둔다
+      setDownload(EXE_DIRECT, '설치 파일을 준비 중이에요. 잠시 후 다시 시도해 주세요.', false);
     }).catch(function () {
-      setDownload(RELEASES_PAGE, 'GitHub 릴리스 페이지로 연결됩니다.', false);
+      setDownload(EXE_DIRECT, EXE_NAME + ' 파일을 바로 받아요.', true);
     });
   }
 

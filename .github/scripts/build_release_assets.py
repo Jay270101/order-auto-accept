@@ -24,7 +24,9 @@ from pathlib import Path
 
 REPO_URL = "https://github.com/Jay270101/order-auto-accept"
 ZIP_NAME = "delivery-auto-accept-v2.zip"
-EXE_NAME = "주문자동수락_설치.exe"
+#: 설치 파일 이름 — GitHub Releases 는 한글 파일명을 보존하지 못하므로 ASCII 로 통일한다.
+#: (설치 후 프로그램 이름·바탕화면 아이콘·제어판 표시 이름은 한글 `주문자동수락` 그대로)
+EXE_NAME = "OrderAutoAccept_Setup.exe"
 
 #: 슬림 배포본에 담는 파일 목록 (저장소 루트 기준 상대 경로)
 ZIP_FILES = [
@@ -68,26 +70,19 @@ RELEASE_BODY = """# 주문자동수락 {tag}
 배민 · 쿠팡이츠 · 요기요 · 땡겨요 주문 팝업의 **[주문 수락]** 버튼을 자동으로 눌러 주는 Windows 전용 무료 프로그램입니다.
 
 - 공식 홈페이지: https://jay270101.github.io/order-auto-accept/
-- 설치 파일(권장): `{exe_name}`
-- 압축 파일(Python 설치 PC용): `{zip_name}`
-- 버전 안내표: `version.json`
+- 설치 파일: `{exe_name}`
 
 ## {tag} 주요 변경 사항
 
 {changes}
 
-## 설치 방법 (권장 — 설치 파일)
+## 설치 방법
 
-1. 아래 **Assets** 에서 `{exe_name}` 를 내려받아 실행합니다.
+1. 아래 **Assets** 에서 **`{exe_name}`** 를 내려받아 실행합니다.
 2. 처음 실행 시 **“Windows의 PC 보호”** 창이 뜨면 **[추가 정보] → [실행]** 을 눌러 주세요. (무료로 만든 프로그램이라 아직 코드 서명이 없어 뜨는 안내입니다)
 3. 설치가 끝나면 바탕화면의 **주문자동수락** 아이콘으로 실행합니다.
-4. 설정과 버튼 사진은 `%APPDATA%\\주문자동수락` 에 보관되어, 업데이트해도 유지됩니다.
-
-## 압축 파일로 쓰는 방법 (Python 설치된 PC)
-
-1. `{zip_name}` 을 내려받아 압축을 풉니다. (한글 경로가 아닌 폴더 권장)
-2. 폴더 안의 `주문자동수락.bat` 을 더블클릭합니다. (처음 한 번은 필요한 패키지를 자동으로 설치합니다)
-3. 파이썬이 없다면 https://www.python.org/downloads/ 에서 설치해 주세요.
+4. 설치 후 프로그램 이름·바탕화면 아이콘·제어판 표시 이름은 한글 **주문자동수락** 그대로입니다.
+5. 설정과 버튼 사진은 `%APPDATA%\\주문자동수락` 에 보관되어, 업데이트해도 유지됩니다.
 
 ## 주요 기능
 
@@ -146,6 +141,9 @@ def main() -> int:
     iss = Path("installer/setup.iss").read_text(encoding="utf-8-sig")
     if f'#define MyAppVersion "{version}"' not in iss:
         print(f"setup.iss MyAppVersion 이 {version} 이 아닙니다", file=sys.stderr)
+        return 1
+    if "OutputBaseFilename=OrderAutoAccept_Setup" not in iss:
+        print("setup.iss OutputBaseFilename 이 OrderAutoAccept_Setup 이 아닙니다", file=sys.stderr)
         return 1
     gui_head = Path("gui.pyw").read_text(encoding="utf-8")
     if f'APP_VERSION = "{version}"' not in gui_head:
@@ -230,7 +228,7 @@ def main() -> int:
 
     # ---- 4) Release 본문 ----
     changes = "- " + VERSION_NOTES.get(version, "정식 배포 버전입니다.")
-    body = RELEASE_BODY.format(tag=tag, exe_name=EXE_NAME, zip_name=ZIP_NAME, changes=changes)
+    body = RELEASE_BODY.format(tag=tag, exe_name=EXE_NAME, changes=changes)
     (out_dir / "release_body.md").write_text(body, encoding="utf-8")
 
     print(f"tag={tag}")
