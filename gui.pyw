@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""주문자동수락 v2.5.3 — 미니 앱 창 (배민 · 쿠팡이츠 · 요기요 · 땡겨요)
+"""주문자동수락 v2.5.4 — 미니 앱 창 (배민 · 쿠팡이츠 · 요기요 · 땡겨요)
 
 같은 폴더의 main.py(감시 규칙)·capture_button.py(버튼 캡처)·updater.py(자동 업데이트)·
 templates\\ 폴더와 함께 동작하는 미니 앱 창입니다. 검은 콘솔 창 없이 작은 창에서
@@ -231,6 +231,20 @@ v2.5.3 변경점 — 미니 위젯 기본 자리를 화면 왼쪽 아래로
     (x = 16, y = 작업표시줄 바로 위)로 바꿉니다. 끌어서 옮긴 위치는 예전처럼 그대로 기억합니다.
     → 이미 v2.5.2 이하에서 오른쪽 아래에 위젯을 둔 분은 위젯을 한 번 끌어 왼쪽으로 옮기면 됩니다.
 
+v2.5.4 변경점 — 설정 정리(편의 기능 3가지 항상 적용) · [버튼 사진 추가/변경] 옆 [?] 캡처 안내 창
+  · [설정 → 편의 기능] 에서 아래 3가지를 목록에서 없앴습니다. 모두 항상 켜진 상태로 고정됩니다:
+      - '시작 시 바로 위젯(최소화) 모드로' — 없앰. 예전 gui_state.json 에 true 가 남아 있어도 무시하고
+        항상 일반 창으로 시작합니다.
+      - '감시 중 자동 화면 잠금' — 없앰. 감시를 시작하면 항상 자동으로 잠깁니다.
+      - '클릭 후 마우스 원위치' — 없앰. 버튼을 누른 뒤 마우스는 항상 원래 자리로 돌아옵니다.
+    (최소화하면 미니 위젯으로 · 항상 위 고정 · 바탕화면 아이콘 · 컴퓨터 시작 시 자동 실행은 그대로)
+  · [설정 열기] → 배달앱 감시 → [버튼 사진 추가/변경] 바로 옆에 [?] 도움말 버튼을 추가했습니다.
+    누르면 별도 창(캡처 안내)이 열려 assets\\capture-guide.png 를 창 폭에 맞게 선명하게 보여 줍니다.
+      - 창 제목줄을 끌어 옮길 수 있고, 마우스 휠로 스크롤됩니다.
+      - [버튼 사진 추가/변경] 을 눌러도 안내 창은 닫히지 않아 옆에 띄워 두고 그대로 따라 할 수 있습니다.
+      - 이미 열려 있으면 중복으로 만들지 않고 그 창을 앞으로 가져옵니다.
+      - 다크/일반 모드 색에 맞추고, 그림을 못 찾거나 Pillow 가 없으면 3줄 안내 문구로 대신합니다.
+
 단축키: F9 일시정지/재개, F10 종료.
 긴급 중단: 마우스를 화면 왼쪽 위 모서리로 (pyautogui FAILSAFE).
 """
@@ -263,7 +277,7 @@ ICON_ICO = ASSETS_DIR / "order_auto_accept.ico"
 ICON_PNG = ASSETS_DIR / "order_auto_accept.png"
 
 APP_NAME = "주문자동수락"
-APP_VERSION = "2.5.3"
+APP_VERSION = "2.5.4"
 #: v2.5.0: 창 맨 아래 제작자 표기 (재배포 금지 안내)
 CREATOR_LABEL = "제작: Jay27.01.01 · 무단 재배포 금지"
 #: Windows 작업표시줄이 pythonw.exe 기본 아이콘 대신 이 앱의 아이콘으로 묶이게 하는 ID
@@ -1181,8 +1195,12 @@ def get_dry_run(cfg: dict) -> bool:
 
 
 def get_restore_mouse(cfg: dict) -> bool:
-    """클릭 후 마우스 원위치 복귀 옵션. 키가 없으면 기본 True (사용자 요청)."""
-    return _as_bool(cfg.get("restore_mouse", True), True)
+    """클릭 후 마우스 원위치 복귀 — v2.5.4: 설정에서 없앴고 항상 True 로 고정한다.
+
+    예전 config.json 에 restore_mouse=false 가 남아 있어도 무시하고 항상 원래 자리로 돌아옵니다.
+    (호출부·예전 테스트 호환을 위해 함수 이름은 그대로 둡니다)
+    """
+    return True
 
 
 def get_app_enabled(cfg: dict, key: str) -> bool:
@@ -1414,9 +1432,12 @@ def get_gui_prefs(path: Path = STATE_PATH) -> dict:
         "last_preset": last_preset,
         "preset_manual": preset_manual,
         "settings_open": _as_bool(state.get("settings_open", False), False),
-        "auto_lock_on_run": _as_bool(state.get("auto_lock_on_run", True), True),
+        # v2.5.4: 감시 중 자동 화면 잠금 · 시작 시 위젯 모드는 설정에서 없앴고 항상 고정한다.
+        #   예전 gui_state.json 에 auto_lock_on_run=false / start_in_widget_mode=true 가 남아
+        #   있어도 무시한다 (항상 자동 잠금 ON · 항상 일반 창으로 시작).
+        "auto_lock_on_run": True,
         "minimize_to_widget": _as_bool(state.get("minimize_to_widget", True), True),
-        "start_in_widget_mode": _as_bool(state.get("start_in_widget_mode", False), False),
+        "start_in_widget_mode": False,
         "widget": widget_pos_from_state(state),
     }
 
@@ -3057,6 +3078,380 @@ class FloatingWidget:
 
 
 # --------------------------------------------------------------------------
+# 8-2) v2.5.4: [?] 버튼 사진 캡처 안내 창 (별도 Toplevel · 드래그 · 휠 스크롤)
+# --------------------------------------------------------------------------
+CAPTURE_GUIDE_FILE = "capture-guide.png"
+CAPTURE_GUIDE_TITLE = "버튼 사진 캡처 안내"
+#: 100% 기준 안내 창 크기 — UI 배율만큼 커지며 화면 안으로 제한한다
+CAPTURE_GUIDE_WIDTH = 560
+CAPTURE_GUIDE_HEIGHT = 760
+#: 그림을 못 찾거나 Pillow 가 없을 때 보여 주는 3줄 안내 문구
+CAPTURE_GUIDE_FALLBACK_LINES = (
+    "1. 주문 팝업에서 [수락] 버튼의 글씨와 색깔 부분만 잘 보이게 준비하세요.",
+    "2. [설정 열기] → 배달앱 감시 → [버튼 사진 추가/변경]을 누르고, 버튼 안쪽만 드래그하세요.",
+    "3. 흰 배경·메뉴 이름·금액은 넣지 말고 버튼 테두리 안쪽만 찍어 저장하세요. (취소 Esc · 닫기 q)",
+)
+
+
+def capture_guide_size(scale: float = 1.0, screen_w: int = 1920, screen_h: int = 1080):
+    """안내 창 크기 (가로, 세로) — UI 배율에 맞추고 화면 밖으로 넘치지 않게 한다."""
+    try:
+        scale = max(1.0, float(scale))
+    except (TypeError, ValueError):
+        scale = 1.0
+    try:
+        sw = max(200, int(screen_w))
+        sh = max(200, int(screen_h))
+    except (TypeError, ValueError):
+        sw, sh = 1920, 1080
+    w = int(round(CAPTURE_GUIDE_WIDTH * scale))
+    h = int(round(CAPTURE_GUIDE_HEIGHT * scale))
+    w = max(320, min(w, sw - 80))
+    h = max(360, min(h, sh - 100))
+    return w, h
+
+
+def place_capture_guide(master_x: int, master_y: int, master_w: int, master_h: int,
+                        win_w: int, win_h: int, screen_w: int = 1920, screen_h: int = 1080):
+    """메인 창 바로 옆(오른쪽 → 자리 없으면 왼쪽)에 안내 창을 둠 — 화면 안으로 클램프."""
+    try:
+        gap = 12
+        x = int(master_x) + int(master_w) + gap
+        if x + int(win_w) > int(screen_w) - 8:
+            x = int(master_x) - int(win_w) - gap
+        x = max(8, min(x, int(screen_w) - int(win_w) - 8))
+        y = max(8, min(int(master_y), int(screen_h) - int(win_h) - 8))
+        return int(x), int(y)
+    except (TypeError, ValueError):
+        return 8, 8
+
+
+def prepare_capture_guide_image(image_path, display_width: int, pil_image_cls=None):
+    """Pillow 로 capture-guide.png 를 창 폭에 맞게 선명하게(랜초스) 줄인다.
+
+    반환: PIL.Image (실패하면 None). 파일이 없거나 Pillow 가 없어도 예외를 밖으로 내지 않는다.
+    """
+    try:
+        path = Path(image_path)
+        if not path.is_file():
+            return None
+        if pil_image_cls is None:
+            from PIL import Image as pil_image_cls
+        target_w = max(1, int(display_width))
+        with pil_image_cls.open(str(path)) as im:
+            w, h = im.size
+            if w <= 0 or h <= 0:
+                return None
+            if target_w >= w:
+                return im.copy()
+            target_h = max(1, int(round(h * target_w / w)))
+            resampling = getattr(pil_image_cls, "Resampling", pil_image_cls)
+            filter_ = getattr(resampling, "LANCZOS", 1)
+            return im.resize((target_w, target_h), filter_)
+    except Exception:
+        return None
+
+
+def make_guide_photo(pil_image):
+    """PIL.Image → tkinter 사진 객체 (ImageTk.PhotoImage). 실패하면 None."""
+    try:
+        from PIL import ImageTk
+        return ImageTk.PhotoImage(pil_image)
+    except Exception:
+        return None
+
+
+class CaptureGuideWindow:
+    """v2.5.4 — [?] 로 여는 별도 캡처 안내 창.
+
+    · 메인 창과 독립적으로 제목줄을 끌어 옮길 수 있고, 마우스 휠로 내용을 스크롤한다.
+    · [버튼 사진 추가/변경] 을 눌러도 이 창은 닫히지 않는다(별도 Toplevel · grab 없음).
+    · 이미 열려 있으면 MiniApp.open_capture_guide() 가 새로 만들지 않고 bring_to_front().
+    · assets\\capture-guide.png 를 창 폭에 맞게 Pillow 로 줄여 보여 주고,
+      그림이 없거나 Pillow 가 없으면 3줄 안내 문구로 대신한다.
+    """
+
+    def __init__(self, master, pal, image_path=None, font_family="TkDefaultFont", scale: float = 1.0,
+                 on_close=None, photo_factory=None, screen_size_fn=None):
+        self.master = master
+        self.pal = dict(pal or PALETTES["dark"])
+        self.image_path = Path(image_path) if image_path else None
+        self._font_family = font_family or "TkDefaultFont"
+        try:
+            self._scale = max(1.0, float(scale))
+        except (TypeError, ValueError):
+            self._scale = 1.0
+        self._on_close = on_close
+        self._photo_factory = photo_factory or make_guide_photo
+        self._drag_offset = None
+        self._closed = False
+        self.win = None
+        self.canvas = None
+        self.inner = None
+        self.close_btn = None
+        self.header = None
+        self.title_lbl = None
+        self.image_label = None
+        self.fallback_labels = []
+        self._img_photo = None
+        self.image_loaded = False
+        self.image_size = None
+
+        if tk is None:
+            return
+        sw, sh = 1920, 1080
+        try:
+            if screen_size_fn is not None:
+                sw, sh = screen_size_fn()
+            else:
+                sw = int(master.winfo_screenwidth())
+                sh = int(master.winfo_screenheight())
+        except Exception:
+            sw, sh = 1920, 1080
+        self.win_w, self.win_h = capture_guide_size(self._scale, sw, sh)
+        #: 그림을 리사이즈할 폭 (안내 창 폭 - 좌우 여백)
+        self.content_width = max(240, self.win_w - self._px(28))
+
+        try:
+            self.win = tk.Toplevel(master)
+        except Exception:
+            self.win = None
+            return
+        try:
+            self.win.title(CAPTURE_GUIDE_TITLE)
+        except Exception:
+            pass
+        try:
+            self.win.configure(bg=self.pal["window"])
+        except Exception:
+            pass
+        try:
+            self.win.protocol("WM_DELETE_WINDOW", self.close)
+        except Exception:
+            pass
+
+        self._build()
+        self._place(sw, sh)
+        try:
+            self.win.deiconify()
+        except Exception:
+            pass
+        self.bring_to_front()
+
+    # ----- 작은 도우미 -----
+    def _px(self, value) -> int:
+        return max(1, int(round(value * self._scale)))
+
+    def _font(self, size: int, weight: str = "normal"):
+        return (self._font_family, self._px(size), weight)
+
+    # ----- 내용 만들기 -----
+    def _build(self) -> None:
+        pal = self.pal
+        win = self.win
+        # 머리글 — 제목 + 닫기 버튼 (여기를 끌어 창을 옮긴다)
+        self.header = tk.Frame(win, bg=pal["card"])
+        self.header.pack(fill="x")
+        self.title_lbl = tk.Label(
+            self.header, text=CAPTURE_GUIDE_TITLE, bg=pal["card"], fg=pal["text"],
+            font=self._font(10, "bold"), anchor="w",
+        )
+        self.title_lbl.pack(side="left", padx=(self._px(10), self._px(6)), pady=self._px(8))
+        self.close_btn = tk.Button(
+            self.header, text="✕ 닫기", command=self.close, font=self._font(9),
+            bg=pal["secondary"], fg=pal["text"], activebackground=pal["secondary_hover"],
+            activeforeground=pal["text"], relief="flat", bd=0, highlightthickness=0,
+            cursor="hand2", takefocus=0, padx=self._px(8), pady=self._px(3),
+        )
+        self.close_btn.pack(side="right", padx=(0, self._px(8)), pady=self._px(5))
+        for widget in (self.header, self.title_lbl):
+            try:
+                widget.bind("<ButtonPress-1>", self._begin_drag)
+                widget.bind("<B1-Motion>", self._on_drag)
+            except Exception:
+                pass
+
+        # 본문 — 스크롤 가능한 Canvas + Scrollbar
+        body = tk.Frame(win, bg=pal["window"])
+        body.pack(fill="both", expand=True)
+        self.canvas = tk.Canvas(body, bg=pal["window"], highlightthickness=0, bd=0)
+        try:
+            self.vbar = tk.Scrollbar(body, orient="vertical", command=self.canvas.yview,
+                                    width=self._px(10), bg=pal["scroll_thumb"],
+                                    troughcolor=pal["scroll_trough"],
+                                    activebackground=pal["scroll_active"],
+                                    highlightthickness=0, bd=0, relief="flat")
+            self.vbar.pack(side="right", fill="y")
+        except Exception:
+            self.vbar = None
+        self.canvas.pack(side="left", fill="both", expand=True)
+        try:
+            self.canvas.configure(yscrollcommand=(self.vbar.set if self.vbar is not None else None))
+        except Exception:
+            pass
+        self.inner = tk.Frame(self.canvas, bg=pal["window"])
+        self._inner_id = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
+        try:
+            self.inner.bind("<Configure>", self._on_inner_configure)
+            self.canvas.bind("<Configure>", self._on_canvas_configure)
+        except Exception:
+            pass
+        # 마우스 휠 — 이 창 위에서는 이 창만 스크롤하고 메인 창에는 넘기지 않는다
+        for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            try:
+                self.win.bind(seq, self._on_mousewheel)
+            except Exception:
+                pass
+
+        # 그림 — Pillow 로 창 폭에 맞게 리사이즈. 실패하면 3줄 안내 문구.
+        resized = prepare_capture_guide_image(self.image_path, self.content_width) \
+            if self.image_path is not None else None
+        photo = None
+        if resized is not None:
+            try:
+                photo = self._photo_factory(resized)
+            except Exception:
+                photo = None
+        if photo is not None:
+            self.image_loaded = True
+            self.image_size = tuple(getattr(resized, "size", (self.content_width, 0)))
+            self._img_photo = photo  # 가비지 컬렉션 방지
+            self.image_label = tk.Label(self.inner, image=photo, bg=pal["window"], bd=0)
+            self.image_label.pack(anchor="n", pady=(0, self._px(6)))
+        else:
+            self._build_fallback()
+
+    def _build_fallback(self) -> None:
+        """그림을 못 찾거나 Pillow 가 없을 때의 안전한 3줄 안내 문구."""
+        pal = self.pal
+        wrap = max(self._px(140), self.content_width - self._px(24))
+        for line in CAPTURE_GUIDE_FALLBACK_LINES:
+            lbl = tk.Label(
+                self.inner, text=line, bg=pal["window"], fg=pal["text"],
+                font=self._font(9), justify="left", anchor="w", wraplength=wrap,
+            )
+            lbl.pack(fill="x", anchor="w", padx=self._px(12), pady=self._px(6))
+            self.fallback_labels.append(lbl)
+
+    # ----- 위치 · 크기 -----
+    def _place(self, sw: int, sh: int) -> None:
+        try:
+            mx = int(self.master.winfo_rootx())
+            my = int(self.master.winfo_rooty())
+            mw = int(self.master.winfo_width())
+        except Exception:
+            mx, my, mw = 0, 0, 380
+        x, y = place_capture_guide(mx, my, mw, 700, self.win_w, self.win_h, sw, sh)
+        self._position = (x, y)
+        try:
+            self.win.geometry(f"{self.win_w}x{self.win_h}+{x}+{y}")
+        except Exception:
+            pass
+
+    # ----- 스크롤 -----
+    def _on_inner_configure(self, _event=None) -> None:
+        self._sync_scrollregion()
+
+    def _sync_scrollregion(self) -> None:
+        try:
+            box = self.canvas.bbox("all")
+            if box:
+                self.canvas.configure(scrollregion=box)
+        except Exception:
+            pass
+
+    def _on_canvas_configure(self, event) -> None:
+        try:
+            width = int(getattr(event, "width", 0) or 0)
+            if width > 0:
+                self.canvas.itemconfigure(self._inner_id, width=width)
+        except Exception:
+            pass
+        self._sync_scrollregion()
+
+    def _on_mousewheel(self, event):
+        try:
+            num = getattr(event, "num", None)
+            if num == 4:
+                delta = -1
+            elif num == 5:
+                delta = 1
+            else:
+                delta = -1 if getattr(event, "delta", 0) > 0 else 1
+            self.canvas.yview_scroll(delta, "units")
+        except Exception:
+            pass
+        return "break"
+
+    # ----- 끌어서 창 옮기기 -----
+    def _begin_drag(self, event):
+        try:
+            self._drag_offset = (
+                int(event.x_root) - int(self.win.winfo_rootx()),
+                int(event.y_root) - int(self.win.winfo_rooty()),
+            )
+        except Exception:
+            self._drag_offset = None
+        return "break"
+
+    def _on_drag(self, event):
+        if self._drag_offset is None:
+            return "break"
+        try:
+            x = int(event.x_root) - self._drag_offset[0]
+            y = int(event.y_root) - self._drag_offset[1]
+            self._position = (x, y)
+            self.win.geometry(f"+{x}+{y}")
+        except Exception:
+            pass
+        return "break"
+
+    # ----- 상태 · 닫기 -----
+    def is_alive(self) -> bool:
+        if self._closed or self.win is None:
+            return False
+        try:
+            return bool(self.win.winfo_exists())
+        except Exception:
+            return False
+
+    def bring_to_front(self) -> None:
+        if not self.is_alive():
+            return
+        try:
+            self.win.deiconify()
+        except Exception:
+            pass
+        try:
+            self.win.lift()
+        except Exception:
+            pass
+        try:
+            self.win.focus_force()
+        except Exception:
+            pass
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        win = self.win
+        self.win = None
+        if win is not None:
+            try:
+                win.destroy()
+            except Exception:
+                pass
+        cb = self._on_close
+        self._on_close = None
+        if callable(cb):
+            try:
+                cb()
+            except Exception:
+                pass
+
+
+# --------------------------------------------------------------------------
 # 9) 미니 창 본체
 # --------------------------------------------------------------------------
 COMMON_SLIDERS = [
@@ -3117,12 +3512,13 @@ class MiniApp:
         self.settings_open = prefs["settings_open"]  # 기본: 접힘
         self.auto_lock_on_run = prefs["auto_lock_on_run"]  # 감시 시작 시 자동 화면 잠금 (기본 ON)
         self.minimize_to_widget = prefs["minimize_to_widget"]  # 최소화하면 미니 위젯으로 (v2.2, 기본 ON)
-        self.start_in_widget_mode = prefs["start_in_widget_mode"]  # v2.4: 실행 시 바로 위젯 모드로 (기본 OFF)
+        self.start_in_widget_mode = prefs["start_in_widget_mode"]  # v2.5.4: 항상 False 고정 (일반 창으로 시작)
         self.saved_widget_pos = prefs["widget"]                # 위젯 마지막 위치 (widget_x, widget_y)
         self.ui_locked = False        # 화면 잠금 상태 (오조작 방지)
         self._lock_auto = False       # 지금 잠금이 자동 활성화된 것인지 (수동 잠금과 구분)
         self.widget_mode = False      # 메인 창을 숨기고 위젯만 보이는 상태 (v2.2)
         self.widget = None            # FloatingWidget — 필요할 때 만든다
+        self.guide_win = None         # v2.5.4: [?] 캡처 안내 창 (CaptureGuideWindow)
         self._widget_icon_photo = None  # 위젯 Toplevel 아이콘 참조 (GC 방지)
         self._icon_photo = None         # 메인 창 아이콘 참조 (GC 방지)
         self._unmap_guard = False       # withdraw 중 <Unmap> 무시용
@@ -3244,7 +3640,8 @@ class MiniApp:
             self._show_message("config.json 오류", self.engine.last_error or "config.json 을 읽지 못했습니다.")
         self._update_window_rect()
         self._refresh_shortcut_state()
-        # v2.4: '시작 시 바로 위젯(최소화) 모드로' 옵션이 켜져 있으면 메인 창을 숨기고 위젯만 띄운다
+        # v2.4~v2.5.3: '시작 시 바로 위젯(최소화) 모드로' 옵션이 켜져 있으면 위젯만 띄웠다.
+        # v2.5.4: 이 옵션은 없앴고 start_in_widget_mode 는 항상 False 라 일반 창으로 시작한다.
         if self.start_in_widget_mode:
             try:
                 self.enter_widget_mode(announce=False)
@@ -3843,6 +4240,14 @@ class MiniApp:
         pal = self.pal
         root = self.root
         root.configure(bg=pal["window"])
+        # v2.5.4: 테마·배율을 바꿔 화면을 다시 그리면 열린 캡처 안내 창도 새 색에 맞춰 다시 열 수 있게 닫는다
+        _guide = getattr(self, "guide_win", None)
+        if _guide is not None:
+            try:
+                _guide.close()
+            except Exception:
+                pass
+        self.guide_win = None
         widget_win = getattr(getattr(self, "widget", None), "win", None)
         for child in list(root.winfo_children()):
             # v2.2: 위젯 Toplevel 은 root 의 자식이므로 테마·배율을 바꿔도 파괴하지 않는다
@@ -3888,10 +4293,10 @@ class MiniApp:
         self.live_btn = None
         # v2.3: 설정을 접으면 설정 안(배달앱 감시·테마·업데이트 포함)의 위젯 참조를 지운다
         # (파괴된 위젯을 잠금 상태 갱신 때 건드리지 않게)
-        for _name in ("ui_scale_slider", "scale_value_lbl", "pin_switch", "mouse_switch",
-                      "desktop_switch", "startup_switch", "auto_lock_switch",
-                      "minimize_to_widget_switch", "start_in_widget_switch",
-                      "test_btn", "live_btn", "refresh_btn", "capture_btn",
+        for _name in ("ui_scale_slider", "scale_value_lbl", "pin_switch",
+                      "desktop_switch", "startup_switch",
+                      "minimize_to_widget_switch",
+                      "test_btn", "live_btn", "refresh_btn", "capture_btn", "guide_btn",
                       "update_btn", "update_status_lbl", "runtime_lbl",
                       "theme_dark_btn", "theme_light_btn"):
             if hasattr(self, _name):
@@ -4167,12 +4572,46 @@ class MiniApp:
             self.app_switches[key] = switch
             self.app_count_labels[key] = count_lbl
         self._render_app_counts()
+        # v2.5.4: [버튼 사진 추가/변경] 바로 옆에 [?] 도움말 버튼 — 누르면 별도 캡처 안내 창이 열린다
+        capture_row = tk.Frame(card, bg=pal["card"])
+        capture_row.pack(fill="x", pady=(self.px(6), 0))
         self.capture_btn = self._flat_button(
-            card, "버튼 사진 추가/변경", self.launch_capture, self._f(9),
+            capture_row, "버튼 사진 추가/변경", self.launch_capture, self._f(9),
             pal["secondary"], pal["secondary_fg"], pal["secondary_hover"], pal["text"],
             pady=self.px(4),
         )
-        self.capture_btn.pack(fill="x", pady=(self.px(6), 0))
+        self.capture_btn.pack(side="left", fill="x", expand=True)
+        self.guide_btn = self._flat_button(
+            capture_row, "?", self.open_capture_guide, self._f(9, "bold"),
+            pal["secondary"], pal["secondary_fg"], pal["secondary_hover"], pal["text"],
+            padx=self.px(10), pady=self.px(4),
+        )
+        self.guide_btn.pack(side="left", padx=(self.px(4), 0))
+
+    # ----- v2.5.4: [?] 버튼 사진 캡처 안내 창 -----
+    def _capture_guide_path(self) -> Path:
+        """안내 그림(assets\\capture-guide.png) 위치 — 설치본은 _MEIPASS, 일반 실행은 프로그램 폴더."""
+        try:
+            return Path(self.paths.find_resource("assets", CAPTURE_GUIDE_FILE))
+        except Exception:
+            return ASSETS_DIR / CAPTURE_GUIDE_FILE
+
+    def open_capture_guide(self):
+        """[?] 도움말 — 별도 Toplevel 안내 창을 연다. 이미 열려 있으면 그 창을 앞으로 가져온다."""
+        guide = getattr(self, "guide_win", None)
+        if guide is not None and guide.is_alive():
+            guide.bring_to_front()
+            return guide
+        guide = CaptureGuideWindow(
+            self.root, self.pal, image_path=self._capture_guide_path(),
+            font_family=self.font_family, scale=self.ui_factor,
+            on_close=self._on_capture_guide_closed,
+        )
+        self.guide_win = guide
+        return guide
+
+    def _on_capture_guide_closed(self) -> None:
+        self.guide_win = None
 
     def _build_settings_toggle(self, outer) -> None:
         """설정 열기 ▼ / 설정 접기 ▲ — 고정 상단 맨 아래의 큰 버튼 (v2.3.1: 눈에 띄게).
@@ -4389,15 +4828,11 @@ class MiniApp:
         self.minimize_to_widget_switch = toggle_row("최소화하면 미니 위젯으로",
                                                      self.minimize_to_widget,
                                                      self.set_minimize_to_widget, hint="v2.2")
-        # v2.4: 실행(컴퓨터 시작 포함)하자마자 메인 창 없이 미니 위젯만 띄우는 옵션
-        self.start_in_widget_switch = toggle_row("시작 시 바로 위젯(최소화) 모드로",
-                                                  self.start_in_widget_mode,
-                                                  self.set_start_in_widget_mode, hint="v2.4")
-        self.auto_lock_switch = toggle_row("감시 중 자동 화면 잠금", self.auto_lock_on_run,
-                                           self.set_auto_lock_on_run, hint="오조작 방지")
+        # v2.5.4: 아래 3가지는 설정 목록에서 없앴다(기능은 항상 고정 켬/끔).
+        #   · 시작 시 바로 위젯(최소화) 모드로 → 항상 끔(항상 일반 창으로 시작)
+        #   · 감시 중 자동 화면 잠금            → 항상 켬(auto_lock_on_run = True 고정)
+        #   · 클릭 후 마우스 원위치              → 항상 켬(get_restore_mouse() 가 True 고정)
         self.pin_switch = toggle_row("항상 위 고정 (Pin)", self.always_on_top, self.set_topmost)
-        self.mouse_switch = toggle_row("클릭 후 마우스 원위치", self.restore_mouse,
-                                       self.set_restore_mouse)
         self.desktop_switch = toggle_row("바탕화면 아이콘 만들기",
                                          self.shortcut_state["desktop"],
                                          self.set_desktop_shortcut)
@@ -5061,7 +5496,7 @@ class MiniApp:
         """
         buttons = []
         for name in ("main_btn", "test_btn", "live_btn", "reset_btn", "refresh_btn",
-                     "capture_btn", "settings_btn", "update_btn",
+                     "capture_btn", "guide_btn", "settings_btn", "update_btn",
                      "theme_dark_btn", "theme_light_btn"):
             widget = getattr(self, name, None)
             if widget is not None:
@@ -5074,9 +5509,8 @@ class MiniApp:
 
     def _lockable_switches(self) -> list:
         switches = list(getattr(self, "app_switches", {}).values())
-        for name in ("pin_switch", "mouse_switch", "desktop_switch", "startup_switch",
-                     "auto_lock_switch", "minimize_to_widget_switch",
-                     "start_in_widget_switch"):
+        for name in ("pin_switch", "desktop_switch", "startup_switch",
+                     "minimize_to_widget_switch"):
             widget = getattr(self, name, None)
             if widget is not None:
                 switches.append(widget)
@@ -5236,14 +5670,6 @@ class MiniApp:
         else:
             self.set_ui_locked(True, auto=False)
 
-    def set_auto_lock_on_run(self, enabled: bool) -> None:
-        """편의 기능 — 감시 중 자동 화면 잠금 토글 (gui_state.json 에 저장)."""
-        if self.ui_locked:
-            return
-        self.auto_lock_on_run = bool(enabled)
-        update_state({"auto_lock_on_run": self.auto_lock_on_run}, self.state_path)
-        self.add_log("info", f"감시 중 자동 화면 잠금 {'켜짐' if self.auto_lock_on_run else '꺼짐'}", show=False)
-
     # ----- v2.4: 5분 미사용 자동 잠금 (Windows GetLastInputInfo) -----
     def _idle_input_age_sec(self):
         """마지막 사람 입력 후 경과 초. 비Windows/실패 시 None."""
@@ -5319,13 +5745,7 @@ class MiniApp:
         update_state({"minimize_to_widget": self.minimize_to_widget}, self.state_path)
         self.add_log("info", f"최소화하면 미니 위젯으로 {'켜짐' if self.minimize_to_widget else '꺼짐'}", show=False)
 
-    def set_start_in_widget_mode(self, enabled: bool) -> None:
-        """편의 기능 (v2.4) — 실행할 때 바로 위젯(최소화) 모드로 시작할지 (gui_state.json 저장)."""
-        if self.ui_locked:
-            return
-        self.start_in_widget_mode = bool(enabled)
-        update_state({"start_in_widget_mode": self.start_in_widget_mode}, self.state_path)
-        self.add_log("info", f"시작 시 바로 위젯(최소화) 모드로 {'켜짐' if self.start_in_widget_mode else '꺼짐'}", show=False)
+    # (v2.5.4: set_start_in_widget_mode · set_restore_mouse 는 없앴다 — 항상 끔 / 항상 켬 고정)
 
     # ----- 바탕화면 미니 위젯 (v2.2) -----
     def _widget_window_alive(self) -> bool:
@@ -5639,20 +6059,6 @@ class MiniApp:
         self._sync_from_engine()
         self._render_app_counts()
         self.add_log("info", f"{APP_LABELS.get(key, key)} {'켜짐' if enabled else '꺼짐'}", show=False)
-
-    def set_restore_mouse(self, enabled: bool) -> None:
-        if self.ui_locked:
-            return
-        enabled = bool(enabled)
-        try:
-            patch_config({"restore_mouse": enabled}, self.config_path)
-        except ConfigSaveError as exc:
-            self.mouse_switch.set(not enabled)
-            self._show_message("저장 실패", "config.json 을 저장하지 못했습니다.\n" + str(exc))
-            return
-        self.restore_mouse = enabled
-        self.engine.reload()
-        self.add_log("info", f"마우스 원위치 {'켜짐' if enabled else '꺼짐'}", show=False)
 
     def set_topmost(self, enabled: bool) -> None:
         if self.ui_locked:
@@ -6565,6 +6971,14 @@ class MiniApp:
             except Exception:
                 pass
         self._unhook_hotkeys()
+        # v2.5.4: 열려 있는 캡처 안내 창도 함께 닫는다
+        _guide = getattr(self, "guide_win", None)
+        if _guide is not None:
+            try:
+                _guide.close()
+            except Exception:
+                pass
+        self.guide_win = None
         try:
             self.engine.stop()
         except Exception:

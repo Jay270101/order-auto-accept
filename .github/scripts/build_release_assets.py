@@ -5,13 +5,13 @@
 만드는 것:
   1) delivery-auto-accept-v2.zip  — 슬림 배포본
        · 실행 파일은 `주문자동수락.bat` 하나만
-       · v2.5.3 프로그램 파일 + 공식 버튼 사진 5장(templates/)
+       · v2.5.4 프로그램 파일 + 공식 버튼 사진 5장(templates/) + [?] 캡처 안내 그림(assets/capture-guide.png)
   2) version.json                 — 프로그램 [업데이트 확인] 이 읽는 버전 안내표
        · download_url/sha256 (zip) 에 더해 v2.5.2 부터 installer_url · installer_sha256 (설치본 .exe) 도 넣는다
   3) release_body.md              — GitHub Release 본문
 
 사용 예 (저장소 루트에서):
-  python .github/scripts/build_release_assets.py --tag v2.5.3 --out release
+  python .github/scripts/build_release_assets.py --tag v2.5.4 --out release
 """
 from __future__ import annotations
 
@@ -41,6 +41,8 @@ ZIP_FILES = [
     "requirements.txt",
     "assets/order_auto_accept.ico",
     "assets/order_auto_accept.png",
+    # v2.5.4: [?] 캡처 안내 창이 보여 주는 그림
+    "assets/capture-guide.png",
     "templates/baemin/accept.png",
     "templates/baemin/accept2.png",
     "templates/coupang/accept.png",
@@ -66,6 +68,7 @@ VERSION_NOTES = {
     "2.5.1": "자기 영역 무시(마스킹) 완전 제거 · 배포판 실전 모드 기본값 · 업데이트 안내 아이콘 개선",
     "2.5.2": "설치본(.exe) 원클릭 자동 업데이트 — [업데이트 확인] 한 번으로 새 설치 파일 자동 다운로드 · 자동 설치 · 자동 재실행",
     "2.5.3": "미니 위젯 기본 자리를 화면 왼쪽 아래로 — 항상 위를 유지하면서 배민 신규주문 팝업(오른쪽 아래)을 가리지 않게",
+    "2.5.4": "설정 편의 기능 3가지 정리(항상 적용) · [버튼 사진 추가/변경] 옆 [?] 버튼으로 캡처 안내 창 보기",
 }
 
 RELEASE_BODY = """# 주문자동수락 {tag}
@@ -120,7 +123,7 @@ def resolve_tag(args: argparse.Namespace) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--tag", default="", help="릴리스 태그 (예: v2.5.3)")
+    ap.add_argument("--tag", default="", help="릴리스 태그 (예: v2.5.4)")
     ap.add_argument("--out", default="release", help="산출물 폴더")
     ap.add_argument("--exe", default=str(Path("installer") / "dist" / EXE_NAME), help="빌드된 설치 파일 경로")
     args = ap.parse_args()

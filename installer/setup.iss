@@ -1,12 +1,12 @@
 ﻿; ============================================================
-;  주문자동수락 v2.5.3 — Inno Setup 설치 스크립트
+;  주문자동수락 v2.5.4 — Inno Setup 설치 스크립트
 ;  installer\build_installer.bat 이 이 파일을 자동으로 실행합니다.
 ;  (Inno Setup 6 이상: https://jrsoftware.org/isdl.php)
 ;  제작: Jay27.01.01 · 무단 재배포 금지
 ; ============================================================
 
 #define MyAppName "주문자동수락"
-#define MyAppVersion "2.5.3"
+#define MyAppVersion "2.5.4"
 #define MyAppPublisher "Jay27.01.01"
 #define MyCreatorNote "제작: Jay27.01.01 · 무단 재배포 금지"
 #define MyAppURL "https://github.com/Jay270101/order-auto-accept"
