@@ -1,1 +1,109 @@
+name: Build Windows Installer
 
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "릴리스 태그 (예: v2.5.1). 비워 두면 update_config.json 의 버전을 사용합니다"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows installer build & release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Install Inno Setup (Chocolatey)
+        run: choco install innosetup -y --no-progress
+
+      - name: Locate ISCC.exe
+        id: iscc
+        shell: pwsh
+        run: |
+          $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, (Join-Path $env:LOCALAPPDATA 'Programs')) | Where-Object { $_ }
+          $candidates = foreach ($r in $roots) { foreach ($v in 6, 7) { Join-Path $r "Inno Setup $v\ISCC.exe" } }
+          $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if ($cmd) { $iscc = $cmd.Source }
+          }
+          if (-not $iscc) { throw 'ISCC.exe (Inno Setup) not found' }
+          Write-Host "ISCC=$iscc"
+          "path=$iscc" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build app with PyInstaller
+        working-directory: installer
+        run: pyinstaller --noconfirm --clean order_auto_accept.spec
+
+      - name: Build installer with Inno Setup
+        working-directory: installer
+        shell: pwsh
+        run: |
+          & "${{ steps.iscc.outputs.path }}" setup.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+          $exe = Join-Path (Get-Location) 'dist\OrderAutoAccept_Setup.exe'
+          if (-not (Test-Path $exe)) { throw "설치 파일이 만들어지지 않았습니다: $exe" }
+          $item = Get-Item $exe
+          Write-Host "installer: $($item.FullName)  $($item.Length) bytes"
+          if ($item.Length -lt 10MB) { throw "설치 파일 크기가 너무 작습니다 ($($item.Length) bytes) — PyInstaller 결과가 빠졌을 수 있습니다" }
+
+      - name: Resolve release tag
+        id: meta
+        shell: pwsh
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          $tag = $env:TAG_INPUT
+          if (-not $tag -and $env:REF_TYPE -eq 'tag') { $tag = $env:REF_NAME }
+          if (-not $tag) {
+            $ver = (Get-Content -Raw -Encoding UTF8 update_config.json | ConvertFrom-Json).current_version
+            $tag = "v$ver"
+          }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') { throw "잘못된 릴리스 태그: $tag" }
+          Write-Host "release tag: $tag"
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build release assets (slim zip, version.json, release notes)
+        shell: pwsh
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: python .github/scripts/build_release_assets.py --tag "${{ steps.meta.outputs.tag }}" --out release
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: 주문자동수락 ${{ steps.meta.outputs.tag }}
+          body_path: release/release_body.md
+          files: |
+            release/OrderAutoAccept_Setup.exe
+            release/delivery-auto-accept-v2.zip
+            release/version.json
+          overwrite_files: true
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
