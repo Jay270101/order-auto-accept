@@ -149,7 +149,7 @@ v2.4.1 변경점 — 최근 기록 줄 수 동적 확장 · 배율 변경 후 �
   · 원터치 프리셋 선택을 기억합니다: gui_state.json 의 last_preset 에 마지막으로 누른
     프리셋(busy/basic/stable)을 저장하고, 슬라이더를 직접 움직이면 즉시 None 으로 해제합니다.
     버튼 불은 지금 config.json 값이 그 프리셋과 일치할 때만 켜집니다(첫 실행에 강제 적용 없음).
-    🔥 바쁜 매장은 confidence 값을 무시하고 대기 0.5 · 주기 1.0 · 쿨타임 1.0 만 봅니다.
+    세 프리셋 모두 4개 앱 일치율까지 봅니다 (바쁜 매장 0.80 · 기본 권장 0.85 · 안정형 0.90).
   · 프리셋 3버튼 활성 색을 서로 다르게 구분했습니다(다크·라이트 공통 · 흰 글씨):
     🔥 바쁜 매장 = 주황 #EA580C(hover #C2410C) · ⚖️ 기본 권장 = 골드 #D97706(hover #B45309) ·
     🛡️ 안정형 = 보라 #7C3AED(hover #6D28D9). 비활성 버튼은 차분한 기본 표면색.
@@ -244,6 +244,8 @@ v2.5.4 변경점 — 설정 정리(편의 기능 3가지 항상 적용) · [버�
       - [버튼 사진 추가/변경] 을 눌러도 안내 창은 닫히지 않아 옆에 띄워 두고 그대로 따라 할 수 있습니다.
       - 이미 열려 있으면 중복으로 만들지 않고 그 창을 앞으로 가져옵니다.
       - 다크/일반 모드 색에 맞추고, 그림을 못 찾거나 Pillow 가 없으면 3줄 안내 문구로 대신합니다.
+  · (2027-01-01) 원터치 프리셋 3종 일치율 상향 — 🔥 바쁜 매장 0.80 · ⚖️ 기본 권장 0.85 ·
+    🛡️ 안정형 0.90 (대기·주기·쿨타임 시간 설정은 그대로).
 
 단축키: F9 일시정지/재개, F10 종료.
 긴급 중단: 마우스를 화면 왼쪽 위 모서리로 (pyautogui FAILSAFE).
@@ -364,11 +366,11 @@ DEFAULT_COMMON = {
 #: (config 키, 프리셋 표시 이름) — presets 의 delay/scan/cooldown 이 defaults 에 저장된다.
 PRESETS = (
     {"key": "busy", "label": "🔥 바쁜 매장",
-     "delay": 0.5, "scan": 1.0, "cooldown": 1.0, "confidence": None},
+     "delay": 0.5, "scan": 1.0, "cooldown": 1.0, "confidence": 0.80},
     {"key": "basic", "label": "⚖️ 기본 권장",
-     "delay": 2.5, "scan": 1.5, "cooldown": 3.0, "confidence": 0.75},
+     "delay": 2.5, "scan": 1.5, "cooldown": 3.0, "confidence": 0.85},
     {"key": "stable", "label": "🛡️ 안정형",
-     "delay": 2.5, "scan": 1.5, "cooldown": 5.0, "confidence": 0.85},
+     "delay": 2.5, "scan": 1.5, "cooldown": 5.0, "confidence": 0.90},
 )
 PRESET_BY_KEY = {p["key"]: p for p in PRESETS}
 
@@ -6077,8 +6079,8 @@ class MiniApp:
     def _preset_matches(self, preset) -> bool:
         """지금 설정(공통 시간 + 프리셋이 지정한 일치율)이 이 프리셋과 같은지.
 
-        v2.4.1: 🔥 바쁜 매장은 confidence 값을 무시하고 대기 0.5 · 주기 1.0 · 쿨타임 1.0
-        만 본다 (confidence 는 None). basic/stable 은 4개 앱 confidence 까지 본다.
+        세 프리셋 모두 대기·주기·쿨타임 시간과 4개 앱 confidence 까지 본다
+        (2027-01-01: 바쁜 매장 0.80 · 기본 권장 0.85 · 안정형 0.90).
         """
         cs = getattr(self, "common_settings", {}) or {}
         try:
@@ -6175,9 +6177,9 @@ class MiniApp:
     def apply_preset(self, key: str) -> bool:
         """원터치 프리셋을 적용한다 — config.json 에 즉시 저장 + 슬라이더 반영 (v2.4).
 
-        · 🔥 바쁜 매장: 대기 0.5 · 주기 1.0 · 쿨타임 1.0 (일치율은 기존 값 유지)
-        · ⚖️ 기본 권장: 대기 2.5 · 주기 1.5 · 쿨타임 3.0 · 4개 앱 일치율 0.75
-        · 🛡️ 안정형: 대기 2.5 · 주기 1.5 · 쿨타임 5.0 · 4개 앱 일치율 0.85
+        · 🔥 바쁜 매장: 대기 0.5 · 주기 1.0 · 쿨타임 1.0 · 4개 앱 일치율 0.80
+        · ⚖️ 기본 권장: 대기 2.5 · 주기 1.5 · 쿨타임 3.0 · 4개 앱 일치율 0.85
+        · 🛡️ 안정형: 대기 2.5 · 주기 1.5 · 쿨타임 5.0 · 4개 앱 일치율 0.90
         """
         if self.ui_locked:
             return False
